@@ -13,8 +13,6 @@ and experiment tracking.
 
 Developed by TomaszLab.
 
-Test PAT TOKEN CODEX TRIGER
-
 ## 🚀 Setup
 
 ### 📋 Prerequisites
