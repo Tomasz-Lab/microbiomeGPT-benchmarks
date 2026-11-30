@@ -79,7 +79,7 @@ def test_check_no_missing_rejects_nan(compositional_table_missing):
 def test_check_column_names_accepts_matching_names(compositional_table):
     kind = CompositionalTable(total=1.0, column_pattern=r"species_\w+")
 
-    kind._check_column_names(compositional_table, "taxonomy")
+    kind._check_column_names(compositional_table, "taxonomy", r"species_\w+")
 
 
 def test_check_column_names_rejects_names_not_matching_pattern(
@@ -88,7 +88,7 @@ def test_check_column_names_rejects_names_not_matching_pattern(
     kind = CompositionalTable(total=1.0, column_pattern=r"species_\w+")
 
     with pytest.raises(InvalidColumnNamesError) as exc_info:
-        kind._check_column_names(compositional_table_bad_column_names, "taxonomy")
+        kind._check_column_names(compositional_table_bad_column_names, "taxonomy", r"species_\w+")
 
     assert list(exc_info.value.offenders.index) == ["'k__Bacteria|s__Prevotella_copri'", "''"]
 

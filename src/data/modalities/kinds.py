@@ -115,7 +115,8 @@ class CompositionalTable(ModalityKind):
 
     def validate(self, data: pd.DataFrame, name: str) -> pd.DataFrame:
         self._check_unique_sample_ids(data, name)
-        self._check_column_names(data, name)
+        if self.column_pattern is not None:
+            self._check_column_names(data, name, self.column_pattern)
         self._check_is_numeric(data, name)
         self._check_no_missing(data, name)
         self._check_non_negative(data, name)
@@ -129,10 +130,8 @@ class CompositionalTable(ModalityKind):
         if bad.any():
             raise DuplicateSampleIdsError(name, id_counts[bad])
 
-    def _check_column_names(self, data: pd.DataFrame, name: str) -> None:
-        if self.column_pattern is None:
-            return
-        pattern = re.compile(self.column_pattern)
+    def _check_column_names(self, data: pd.DataFrame, name: str, column_pattern: str) -> None:
+        pattern = re.compile(column_pattern)
         bad = [
             (column, position)
             for position, column in enumerate(data.columns)
@@ -140,7 +139,7 @@ class CompositionalTable(ModalityKind):
         ]
         if bad:
             positions = pd.Series([pos for _, pos in bad], index=[repr(col) for col, _ in bad])
-            raise InvalidColumnNamesError(name, positions, self.column_pattern)
+            raise InvalidColumnNamesError(name, positions, column_pattern)
 
     def _check_is_numeric(self, data: pd.DataFrame, name: str) -> None:
         # Only int or float columns are allowed; bool, complex, strings etc. are rejected.
