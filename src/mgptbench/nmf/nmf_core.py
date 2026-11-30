@@ -1,6 +1,6 @@
 import logging
 from dataclasses import dataclass
-from typing import Self, TypedDict
+from typing import ClassVar, Self, TypedDict
 
 import numpy as np
 import pandas as pd
@@ -8,6 +8,8 @@ from joblib import Parallel, delayed
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.decomposition import non_negative_factorization
 
+from data.modalities.kinds import CompositionalTable
+from mgptbench.models.contract import ModelContract
 from mgptbench.utils.metrics import cos_sim, exp_var
 from mgptbench.utils.types import Matrix
 
@@ -30,6 +32,11 @@ class NMFFitResult:
 
 
 class NMF(BaseEstimator, TransformerMixin):
+    # D: 0013 factorizes one non-negative table
+    contract: ClassVar[ModelContract] = ModelContract(
+        accepts=(CompositionalTable,), max_modalities=1
+    )
+
     def __init__(
         self,
         n_components: int,

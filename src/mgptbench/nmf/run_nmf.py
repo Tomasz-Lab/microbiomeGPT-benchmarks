@@ -9,6 +9,7 @@ from omegaconf import DictConfig
 
 from data.load import load_dataset
 from data.modataset.base import MultiOmicsDataset
+from mgptbench.models.contract import check_contract
 from mgptbench.nmf.nmf_core import NMF
 from mgptbench.utils.data_prep import collapse_to_genus as to_genus
 from mgptbench.utils.data_prep import filter_samples, train_val_split
@@ -27,6 +28,7 @@ def prepare_nmf_input(
     collapse_to_genus: bool,
 ) -> pd.DataFrame:
     """Select one modality of the dataset and turn it into the NMF input matrix."""
+    check_contract(NMF.contract, [dataset[modality].spec])
     df = dataset[modality].data.sort_index() * multiplier
     df = filter_samples(df, dataset.metadata, subset)
     if collapse_to_genus:

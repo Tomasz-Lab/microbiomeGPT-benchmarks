@@ -7,6 +7,7 @@ from data.modalities.kinds import CompositionalTable, Graph
 from data.modalities.specs import PATHWAYS_HUMANN, TAXONOMY_METAPHLAN
 from mgptbench.models.autoencoder import GutFormer
 from mgptbench.models.contract import ContractError, ModelContract, check_contract
+from mgptbench.nmf.nmf_core import NMF
 
 
 def test_contract_rejects_min_below_one():
@@ -79,3 +80,8 @@ def test_contract_without_max_accepts_many_modalities():
 
 def test_gut_former_contract_accepts_taxonomy_and_pathways():
     check_contract(GutFormer.contract, [TAXONOMY_METAPHLAN, PATHWAYS_HUMANN])
+
+
+def test_nmf_contract_rejects_two_modalities():
+    with pytest.raises(ContractError, match="model accepts at most 1 modalities, got 2"):
+        check_contract(NMF.contract, [TAXONOMY_METAPHLAN, PATHWAYS_HUMANN])
