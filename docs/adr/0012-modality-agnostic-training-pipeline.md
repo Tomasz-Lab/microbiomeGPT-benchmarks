@@ -9,32 +9,15 @@ The data layer and the Lightning system were written for one case: taxonomy and 
 
 ## Decision
 
-Modality names live in configuration and in the modality registry only. Code between the loaded dataset and the model works on "whatever modalities it was given", keyed by name. Each component has one responsibility.
+Modality names live only in configuration and in the modality registry. Every component between the loaded dataset and the model works on whatever modalities it is given, keyed by name. Each component has one responsibility:
 
-### `ModalityKind.to_array(data, ids)` (`src/data/modalities/`): how a kind becomes numbers
-- Each kind already owns its kind-specific operations (`validate`, `sample_ids`, `select_samples`) so it also should know how to convert itself to array. That's why `to_array` absrtaction is added
-- Returns `np.ndarray`, so `src/data` stays usable without torch (e.g. NMF/sklearn).
-
-### `MultiOmicsDataset` (`src/data/modataset/`): what data exists
-- Holds every loaded modality and the metadata, and validates them (ADR 0008).
-- May hold more modalities than one run uses; one dataset config serves many experiments.
-- Stays free of torch.
-
-### `MultiOmicsDataModule` (`src/mgptbench/datamodules/`): prepare data to PyTroch model
-- Takes the dataset, a list of modality names and a `Splitter` (ADR 0011).
-- Splits on sample IDs (`select_samples`) and wraps each part in a `ModalityTensorDataset`. 
-- Has no per-modality knowledge.
-
-### `ModalityTensorDataset` (`src/mgptbench/datamodules/`): torch's view of one sample
-- A thin adapter to torch's `Dataset` protocol: converts every modality once via `to_array`, then `__getitem__(idx)` returns `{modality name: Tensor[n_features]}`. The default collate turns this into a batch `dict[str, Tensor[B, F]]`.
-- No model-specific reshape.
-
-### `AutoEncoderSystem` and `CompositeLoss` (`src/mgptbench/`): train on whatever comes in
-- The system passes the batch dict to the model and to the loss unchanged.
-- `CompositeLoss.forward(targets, predictions)` computes the same per-modality loss for each key and sums it.
-
-### The model (`ComposableAutoEncoder`): the only place that knows its tensor layout
-- Takes `dict[str, Tensor[B, F]]` and returns reconstructions in the same layout. The `(B, F, 1)` layout its components need is created and removed inside `forward`.
+- **`ModalityKind`**: knows how its kind of data becomes numbers. It already owns the other kind-specific operations (validation, sample selection), so conversion belongs here too. It returns numpy arrays, so `src/data` stays independent of torch.
+- **`MultiOmicsDataset`**: knows what data exists. Holds and validates all loaded modalities and the metadata (ADR 0008), possibly more than one run uses, and defines the sample order.
+- **`MultiOmicsDataModule`**: decides which data a run uses and how it is split. Selects the modalities named in the config and splits samples with a `Splitter` (ADR 0011).
+- **`ModalityTensorDataset`**: presents one sample to PyTorch, as tensors keyed by modality name. It is an adapter only: no model-specific reshaping.
+- **`AutoEncoderSystem`**: runs training, validation and prediction steps. Passes batches to the model and the loss as they come and reports metrics per modality.
+- **`CompositeLoss`**: applies the same loss to each modality and sums the results.
+- **The model**: the only component that knows its own internal tensor layout.
 
 ## Consequences
 
