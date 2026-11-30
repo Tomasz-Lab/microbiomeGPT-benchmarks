@@ -3,6 +3,7 @@ import pandas as pd
 from sklearn.model_selection import train_test_split
 from torch.utils.data import DataLoader
 
+from data.modalities.registry import ModalityName
 from data.modataset.base import MultiOmicsDataset
 from mgptbench.dataset import BacteriaDataset
 from mgptbench.schema import DataSchema
@@ -20,16 +21,15 @@ class BacteriaDataModule(L.LightningDataModule):
     def __init__(
         self,
         dataset: MultiOmicsDataset,
-        taxonomy: str,
-        pathways: str,
+        modalities: list[ModalityName],
         batch_size: int = 16,
         val_size: float = 0.1,
         seed: int = 0,
     ):
         super().__init__()
-        self.taxonomy: pd.DataFrame = dataset[taxonomy].data.sort_index()
-        self.pathways: pd.DataFrame = dataset[pathways].data.sort_index()
 
+        self.dataset = dataset
+        self.modalities = modalities
         self.batch_size = batch_size
         self.val_size = val_size
         self.seed = seed
