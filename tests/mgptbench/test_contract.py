@@ -4,6 +4,8 @@ import pytest
 
 from data.modalities.base import ModalitySpec
 from data.modalities.kinds import CompositionalTable, Graph
+from data.modalities.specs import PATHWAYS_HUMANN, TAXONOMY_METAPHLAN
+from mgptbench.models.autoencoder import GutFormer
 from mgptbench.models.contract import ContractError, ModelContract, check_contract
 
 
@@ -73,3 +75,7 @@ def test_contract_without_max_accepts_many_modalities():
     ]
 
     check_contract(contract, specs)
+
+
+def test_gut_former_contract_accepts_taxonomy_and_pathways():
+    check_contract(GutFormer.contract, [TAXONOMY_METAPHLAN, PATHWAYS_HUMANN])

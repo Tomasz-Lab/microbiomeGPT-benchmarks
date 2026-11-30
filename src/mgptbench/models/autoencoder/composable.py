@@ -4,13 +4,18 @@ from collections.abc import Callable
 
 from torch import Tensor
 
+from data.modalities.kinds import CompositionalTable
 from mgptbench.models.autoencoder.base import AutoEncoderModel, AutoEncoderOutput
 from mgptbench.models.components import Decoder, Encoder, Head, Latent, Tokenizer
+from mgptbench.models.contract import ModelContract
 from mgptbench.schema import DataSchema
 
 
 class ComposableAutoEncoder(AutoEncoderModel):
     """[purbancz] Architecture: Tokenizer -> Encoder -> Latent -> Decoder -> Head"""
+
+    # One value per feature, any number of tables
+    contract = ModelContract(accepts=(CompositionalTable,))
 
     def __init__(
         self,
