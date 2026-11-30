@@ -4,7 +4,7 @@ defaults:
   - /task: run_model_inference
   - /system: autoencoder
   - /modataset: gut_metaphlan_humann
-  - /datamodule: bacteria
+  - /datamodule: multiomics
   - /trainer: inference
   - _self_
 

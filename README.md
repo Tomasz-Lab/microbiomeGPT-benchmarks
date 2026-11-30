@@ -106,7 +106,7 @@ configuration/log files under
 
 Training and inference run on [PyTorch Lightning](https://lightning.ai/docs/pytorch/stable):
 `AutoEncoderSystem` (`src/mgptbench/system.py`) holds the training, validation and prediction
-steps, and `BacteriaDataModule` (`src/mgptbench/datamodule.py`) loads and splits the data. Both
+steps, and `MultiOmicsDataModule` (`src/mgptbench/datamodules/`) splits the loaded data into batches. Both
 can be used directly from notebooks or HPC scripts without Hydra.
 
 After `setup()`, the data module exposes a `DataSchema` (`src/mgptbench/schema.py`) with the

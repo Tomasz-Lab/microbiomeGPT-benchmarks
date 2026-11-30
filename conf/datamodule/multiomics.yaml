@@ -1,7 +1,7 @@
-_target_: mgptbench.datamodule.BacteriaDataModule
+_target_: mgptbench.datamodules.MultiOmicsDataModule
 _partial_: true  # the loaded dataset is passed in by the task
 
-# Which dataset modality feeds each model input
+# Dataset modalities fed to the model; batches are dicts keyed by these names
 modalities:
   - taxonomy_metaphlan
   - pathways_humann
