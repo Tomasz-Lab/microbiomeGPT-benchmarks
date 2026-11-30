@@ -3,6 +3,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
+import numpy as np
+
 
 class ModalityKind(ABC):
     @abstractmethod
@@ -16,6 +18,10 @@ class ModalityKind(ABC):
     @abstractmethod
     def select_samples(self, data: Any, ids: Sequence[str]) -> Any:
         pass
+
+    @abstractmethod
+    def to_array(self, data: Any, ids: Sequence[str]) -> np.ndarray:
+        """Numeric values of `data`, one row per sample, in the order of `ids`."""
 
 
 type Scope = Literal["per_sample", "reference"]

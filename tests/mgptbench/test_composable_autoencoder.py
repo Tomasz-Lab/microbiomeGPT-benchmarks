@@ -90,7 +90,7 @@ def model(data_schema) -> ComposableAutoEncoder:
 def inputs(data_schema) -> dict[str, Tensor]:
     generator = torch.Generator().manual_seed(0)
     return {
-        modality: torch.rand(BATCH_SIZE, len(names), 1, generator=generator)
+        modality: torch.rand(BATCH_SIZE, len(names), generator=generator)
         for modality, names in data_schema.feature_names.items()
     }
 
@@ -103,7 +103,7 @@ def inputs(data_schema) -> dict[str, Tensor]:
 def test_rejects_inputs_with_other_modalities(model, inputs, modalities):
     # Given
     other_inputs = {
-        modality: inputs.get(modality, torch.zeros(BATCH_SIZE, 1, 1)) for modality in modalities
+        modality: inputs.get(modality, torch.zeros(BATCH_SIZE, 1)) for modality in modalities
     }
 
     # When / Then
@@ -144,5 +144,5 @@ def test_returns_one_reconstruction_per_modality_and_the_latent(model, inputs, d
     # Then
     assert list(output.reconstructions) == ["taxonomy", "pathways"]
     for modality, names in data_schema.feature_names.items():
-        assert output.reconstructions[modality].shape == (BATCH_SIZE, len(names), 1)
+        assert output.reconstructions[modality].shape == (BATCH_SIZE, len(names))
     assert output.latent.shape == (BATCH_SIZE, LATENT_SIZE)

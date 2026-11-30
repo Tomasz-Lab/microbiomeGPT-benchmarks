@@ -60,14 +60,16 @@ def test_frozen_gutformer_components_reproduce_saved_reference_outputs(reference
             DataSchema.from_dict(reference["feature_names"]), **reference["model_config"]
         ).eval()
     model.load_state_dict(reference["state_dict"])  # [purbancz] strict: every weight
-    inputs, expected = reference["inputs"], reference["outputs"]
+    # The reference was saved with the original (batch, features, 1) shape
+    inputs = {m: values.squeeze(-1) for m, values in reference["inputs"].items()}
+    expected = reference["outputs"]
 
     # When
     output = model(inputs)
 
     # Then
-    torch.testing.assert_close(output.reconstructions["taxonomy"], expected["taxonomy"])
-    torch.testing.assert_close(output.reconstructions["pathways"], expected["pathways"])
+    for modality in ("taxonomy", "pathways"):
+        torch.testing.assert_close(output.reconstructions[modality], expected[modality].squeeze(-1))
     torch.testing.assert_close(output.latent, expected["latent"])
 
 
@@ -82,7 +84,7 @@ def test_gut_former_config_builds_the_frozen_model_at_original_sizes(reference):
 
     # When
     model = instantiate(model_schema).eval()
-    output = model(reference["inputs"])
+    output = model({m: values.squeeze(-1) for m, values in reference["inputs"].items()})
 
     # Then
     assert isinstance(model, GutFormer)

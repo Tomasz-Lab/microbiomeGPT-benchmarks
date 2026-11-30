@@ -274,9 +274,9 @@ def test_components_compose_into_an_autoencoder(data_schema, inputs):
     )
 
     # When
-    output = model(inputs)
+    output = model({modality: values.squeeze(-1) for modality, values in inputs.items()})
 
     # Then
     for modality, names in data_schema.feature_names.items():
-        assert output.reconstructions[modality].shape == (BATCH_SIZE, len(names), 1)
+        assert output.reconstructions[modality].shape == (BATCH_SIZE, len(names))
     assert output.latent.shape == (BATCH_SIZE, LATENT_SIZE)

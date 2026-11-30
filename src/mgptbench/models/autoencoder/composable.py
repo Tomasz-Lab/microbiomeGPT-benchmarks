@@ -36,7 +36,8 @@ class ComposableAutoEncoder(AutoEncoderModel):
             raise ValueError(
                 f"Expected inputs for modalities {sorted(self.modalities)}, got {sorted(inputs)}."
             )
-        ordered_inputs = {modality: inputs[modality] for modality in self.modalities}
+        # Components work on (batch_size, num_features, 1): one value per feature token
+        ordered_inputs = {modality: inputs[modality].unsqueeze(-1) for modality in self.modalities}
 
         latent = self.latent.to_latent(self.encoder(self.tokenizer(ordered_inputs)))
         decoded_latent = self.latent.from_latent(latent).unsqueeze(1)
@@ -45,7 +46,7 @@ class ComposableAutoEncoder(AutoEncoderModel):
             for modality in self.modalities
         }
         reconstructions = {
-            modality: self.head(hidden_states)
+            modality: self.head(hidden_states).squeeze(-1)
             for modality, hidden_states in self.decoder(queries).items()
         }
         return AutoEncoderOutput(latent=latent, reconstructions=reconstructions)
