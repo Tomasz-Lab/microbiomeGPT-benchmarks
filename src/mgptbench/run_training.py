@@ -6,6 +6,9 @@ from hydra.core.hydra_config import HydraConfig
 from omegaconf import DictConfig
 
 from data.load import load_dataset
+from mgptbench.datamodules.multiomics import MultiOmicsDataModule
+from mgptbench.models.base import MicrobiomeModel
+from mgptbench.models.contract import check_contract
 from mgptbench.system import verify_checkpoint_schema
 from mgptbench.utils.checkpoints import prepare_resume_checkpoint
 from mgptbench.utils.data_state import data_state
@@ -15,6 +18,15 @@ from mgptbench.utils.hydra_utils import cfg_to_plain_dict
 from mgptbench.utils.log_config import setup_logging
 
 log = logging.getLogger(__name__)
+
+
+def _check_model_contract(cfg: DictConfig, datamodule: MultiOmicsDataModule) -> None:
+    """D: 0013 fail on modalities the model cannot use, before building it."""
+    model_class = hydra.utils.get_object(cfg.model._target_)
+    if not issubclass(model_class, MicrobiomeModel):
+        raise TypeError(f"{model_class.__name__} is not a MicrobiomeModel")
+    specs = [modality.spec for modality in datamodule.dataset.modalities.values()]
+    check_contract(model_class.contract, specs)
 
 
 def run_training(cfg: DictConfig, **_: object) -> None:
@@ -28,6 +40,7 @@ def run_training(cfg: DictConfig, **_: object) -> None:
     dataset_spec = hydra.utils.instantiate(cfg.modataset)
     dataset = load_dataset(dataset_spec)
     datamodule = hydra.utils.instantiate(cfg.datamodule)(dataset=dataset)
+    _check_model_contract(cfg, datamodule)
     data_schema = datamodule.data_schema()
 
     if cfg.task.resume_from is not None:
