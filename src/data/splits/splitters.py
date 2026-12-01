@@ -20,19 +20,24 @@ class RandomSplitter(Splitter):
         self.stratify_by = stratify_by
 
     def split(self, metadata: pd.DataFrame) -> Split:
-        holdout_size = self.val_size + self.test_size
+        # Pass int number of samples to train_test_split
+        # insted of proportion to avoid float precision errors ~ Fasamik39
+        n = len(metadata)
+        n_val = round(n * self.val_size)
+        n_test = round(n * self.test_size)
+
         train, holdout = train_test_split(
             metadata,
-            test_size=holdout_size,
+            test_size=n_val + n_test,
             random_state=self.seed,
             stratify=metadata[self.stratify_by] if self.stratify_by else None,
         )
-        if self.test_size == 0:
+        if n_test == 0:
             return Split(train=tuple(train.index), val=tuple(holdout.index))
 
         val, test = train_test_split(
             holdout,
-            test_size=self.test_size / holdout_size,
+            test_size=n_test,
             random_state=self.seed,
             stratify=holdout[self.stratify_by] if self.stratify_by else None,
         )
