@@ -174,7 +174,8 @@ class CompositionalTable(ModalityKind):
         return data.loc[data.index.intersection(ids)]
 
     def to_array(self, data: pd.DataFrame, ids: Sequence[str]) -> np.ndarray:
-        return np.asarray(data.loc[list(ids)], dtype=np.float32)
+        array: np.ndarray = data.loc[list(ids)].to_numpy(dtype=np.float32)
+        return array
 
     def layout(self, data: pd.DataFrame) -> dict:
         """Ordered column names: {"columns": [...]}."""
