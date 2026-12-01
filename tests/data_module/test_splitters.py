@@ -68,6 +68,20 @@ def test_holdout_cohort_split_partitions_all_samples(cohort_metadata):
 
 
 @pytest.mark.parametrize(
+    "test_groups",
+    [
+        pytest.param(["C3"], id="all-missing"),
+        pytest.param(["c3", "C3"], id="some-missing"),
+    ],
+)
+def test_holdout_cohort_split_rejects_unknown_test_groups(cohort_metadata, test_groups):
+    splitter = HoldoutCohortSplitter(group_by="cohort", test_groups=test_groups)
+
+    with pytest.raises(ValueError, match="C3"):
+        splitter.split(cohort_metadata)
+
+
+@pytest.mark.parametrize(
     ("train", "val", "test"),
     [
         pytest.param(("s1", "s2"), ("s2",), (), id="train-val-overlap"),

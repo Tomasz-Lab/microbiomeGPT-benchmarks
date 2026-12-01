@@ -45,9 +45,13 @@ class RandomSplitter(Splitter):
 
 
 class HoldoutCohortSplitter(Splitter):
-    """Named cohorts held out as test; remaining cohorts split into train/val.
+    """
+    Named cohorts held out as test; remaining cohorts split into train/val.
 
     Measures generalisation to unseen studies.
+
+    Note: val_size here is a fraction of the non-test samples, unlike
+    RandomSplitter where it is a fraction of all samples.
     """
 
     def __init__(
@@ -63,6 +67,10 @@ class HoldoutCohortSplitter(Splitter):
         self.seed = seed
 
     def split(self, metadata: pd.DataFrame) -> Split:
+        missing = set(self.test_groups) - set(metadata[self.group_by])
+        if missing:
+            raise ValueError(f"test_groups {sorted(missing)} not found in column '{self.group_by}'")
+
         is_test = metadata[self.group_by].isin(self.test_groups)
         train, val = train_test_split(
             metadata[~is_test], test_size=self.val_size, random_state=self.seed
