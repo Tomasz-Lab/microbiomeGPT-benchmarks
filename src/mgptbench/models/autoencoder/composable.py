@@ -8,7 +8,6 @@ from data.modalities.kinds import CompositionalTable
 from mgptbench.models.autoencoder.base import AutoEncoderModel, AutoEncoderOutput
 from mgptbench.models.components import Decoder, Encoder, Head, Latent, Tokenizer
 from mgptbench.models.contract import ModelContract
-from mgptbench.schema import DataSchema
 
 
 class ComposableAutoEncoder(AutoEncoderModel):
@@ -19,18 +18,18 @@ class ComposableAutoEncoder(AutoEncoderModel):
 
     def __init__(
         self,
-        data_schema: DataSchema,
-        tokenizer: Callable[[DataSchema], Tokenizer],
+        layout: dict[str, dict],
+        tokenizer: Callable[[dict[str, dict]], Tokenizer],
         encoder: Encoder,
         latent: Latent,
         decoder: Decoder,
         head: Head,
     ):
-        # [purbancz] tokenizer is a factory, because its size will depend on the data schema.
-        # TODO: #68 -- Check whether the tokenizer can take the schema directly from config
+        # [purbancz] tokenizer is a factory, because its size depends on the data layout.
         super().__init__()
-        self.modalities = tuple(data_schema.feature_names)
-        self.tokenizer = tokenizer(data_schema)
+        self.layout = layout
+        self.modalities = tuple(layout)
+        self.tokenizer = tokenizer(layout)
         self.encoder = encoder
         self.latent = latent
         self.decoder = decoder

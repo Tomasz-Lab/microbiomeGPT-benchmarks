@@ -121,15 +121,17 @@ class PredictionWriter(BasePredictionWriter):
             )
 
         datamodule = trainer.datamodule
-        feature_names = datamodule.data_schema().feature_names
+        layout = datamodule.dataset.layout()
         index = datamodule.predict_index
 
         self.output_dir.mkdir(parents=True, exist_ok=True)
         for key, filename in self.filenames.items():
             values = torch.cat([batch[key] for batch in predictions]).cpu().numpy()
-            columns = feature_names.get(key) or [
-                f"{self.column_prefix}{i}" for i in range(values.shape[1])
-            ]
+            columns = (
+                layout[key]["layout"]["columns"]
+                if key in layout
+                else [f"{self.column_prefix}{i}" for i in range(values.shape[1])]
+            )
             path = self.output_dir / filename
             pd.DataFrame(values, index=index, columns=list(columns)).to_csv(path)
             log.info("Saved %s predictions: %s", key, path)

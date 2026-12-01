@@ -16,7 +16,6 @@ from torch import Tensor, nn
 
 from mgptbench.models.autoencoder.composable import ComposableAutoEncoder
 from mgptbench.models.components import Decoder, Encoder, Head, Latent, Tokenizer
-from mgptbench.schema import DataSchema
 
 EMBEDDING_DIM = 128
 LATENT_SIZE = 64
@@ -41,13 +40,13 @@ def _init_linear_layers(module: nn.Module) -> None:
 class GutFormerTokenizer(Tokenizer):
     """[purbancz] Token = shared projection of the value + identity embedding of the feature."""
 
-    def __init__(self, data_schema: DataSchema, embedding_dim: int):
+    def __init__(self, layout: dict[str, dict], embedding_dim: int):
         super().__init__()
         self.value_projection = nn.Linear(1, embedding_dim)
         self.embeddings = nn.ModuleDict(
             {
-                modality: nn.Embedding(len(names), embedding_dim)
-                for modality, names in data_schema.feature_names.items()
+                modality: nn.Embedding(len(entry["layout"]["columns"]), embedding_dim)
+                for modality, entry in layout.items()
             }
         )
         _init_linear_layers(self)
@@ -125,9 +124,9 @@ class GutFormerHead(Head):
 class GutFormer(ComposableAutoEncoder):
     """[purbancz] The original model at its original sizes."""
 
-    def __init__(self, data_schema: DataSchema):
+    def __init__(self, layout: dict[str, dict]):
         super().__init__(
-            data_schema=data_schema,
+            layout=layout,
             tokenizer=partial(GutFormerTokenizer, embedding_dim=EMBEDDING_DIM),
             encoder=GutFormerEncoder(EMBEDDING_DIM),
             latent=GutFormerLatent(EMBEDDING_DIM, LATENT_SIZE),
