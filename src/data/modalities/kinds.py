@@ -174,7 +174,8 @@ class CompositionalTable(ModalityKind):
         return data.loc[data.index.intersection(ids)]
 
     def to_array(self, data: pd.DataFrame, ids: Sequence[str]) -> np.ndarray:
-        return data.loc[list(ids)].to_numpy(dtype=np.float32)
+        array: np.ndarray = data.loc[list(ids)].to_numpy(dtype=np.float32)
+        return array
 
 
 @dataclass(frozen=True)
