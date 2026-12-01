@@ -75,7 +75,7 @@ class Modality:
         return self.spec.kind.sample_ids(self.data)
 
     def layout(self) -> dict:
-        pass
+        return self.spec.kind.layout(self.data)
 
     def select_samples(self, ids: Sequence[str]) -> "Modality":
         return Modality(spec=self.spec, data=self.spec.kind.select_samples(self.data, ids))

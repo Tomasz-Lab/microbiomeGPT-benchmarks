@@ -65,3 +65,17 @@ def test_dataset_checks_alignment_before_metadata(modalities, tables):
         MultiOmicsDataset(name="dummy", modalities=modalities, metadata=metadata)
 
     assert not isinstance(exc_info.value, MetadataCoverageError)
+
+
+def test_dataset_layout_holds_kind_and_ordered_columns_of_every_modality(dataset):
+    # When
+    layout = dataset.layout()
+
+    # Then
+    assert layout == {
+        "taxonomy": {
+            "kind": "CompositionalTable",
+            "layout": {"columns": ["species_a", "species_b"]},
+        },
+        "pathways": {"kind": "CompositionalTable", "layout": {"columns": ["PWY-1", "PWY-2"]}},
+    }

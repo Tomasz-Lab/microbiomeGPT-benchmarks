@@ -9,7 +9,6 @@ from data.modalities.registry import ModalityName
 from data.modataset.base import MultiOmicsDataset
 from data.splits import Split, Splitter
 from mgptbench.datamodules.tensor_dataset import ModalityTensorDataset
-from mgptbench.schema import DataSchema
 
 
 class MultiOmicsDataModule(L.LightningDataModule):
@@ -57,14 +56,6 @@ class MultiOmicsDataModule(L.LightningDataModule):
     def predict_index(self) -> pd.Index:
         """Sample IDs in the order of predict_dataloader."""
         return pd.Index(self.dataset.sample_ids)
-
-    def data_schema(self) -> DataSchema:
-        return DataSchema(
-            {
-                name: tuple(modality.data.columns)
-                for name, modality in self.dataset.modalities.items()
-            }
-        )
 
     def train_dataloader(self):
         return DataLoader(self.train_dataset, batch_size=self.batch_size, shuffle=True)

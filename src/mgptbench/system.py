@@ -1,14 +1,11 @@
 import logging
 from collections.abc import Iterable
-from pathlib import Path
 
 import lightning.pytorch as L
-import torch
 from torch import Tensor
 from torchmetrics import MeanMetric, MeanSquaredError, MetricCollection, MinMetric
 
 from mgptbench.models.autoencoder import AutoEncoderModel, AutoEncoderOutput
-from mgptbench.schema import DataSchema
 from mgptbench.utils.hydra_utils import instantiate
 
 log = logging.getLogger(__name__)
@@ -31,7 +28,7 @@ class AutoEncoderSystem(L.LightningModule):
     """Training, validation and prediction steps for an autoencoder over any set of modalities.
 
     The constructor arguments are stored in the checkpoint, so `load_from_checkpoint` rebuilds
-    the network (including its data schema) without the original data or Hydra config.
+    the network (including its data layout, ADR 0014) without the original data or Hydra config.
     """
 
     def __init__(
@@ -43,7 +40,13 @@ class AutoEncoderSystem(L.LightningModule):
         super().__init__()
         self.save_hyperparameters(logger=False)  # D: 0001
 
-        model = instantiate(model_schema)
+        if "layout" not in model_schema:
+            raise ValueError(
+                "model_schema has no data layout; checkpoints saved before ADR 0014 cannot be "
+                "resumed or used for inference."
+            )
+        # Plain Python arguments, so the model keeps its layout as a dict, not a DictConfig
+        model = instantiate({**model_schema, "_convert_": "all"})
         if not isinstance(model, AutoEncoderModel):
             raise TypeError(
                 f"AutoEncoderSystem trains AutoEncoderModel subclasses, got {type(model).__name__}."
@@ -113,27 +116,3 @@ class AutoEncoderSystem(L.LightningModule):
         if self.optimizer_fn is None:
             raise ValueError("An optimizer is required for training.")
         return self.optimizer_fn(self.parameters())
-
-
-def check_schema(expected: DataSchema, actual: DataSchema):
-    for modality, names in expected.feature_names.items():
-        actual_names = actual.feature_names.get(modality)
-        if actual_names is None:
-            raise ValueError(f"The data has no {modality} features, but the checkpoint needs them.")
-        if actual_names != names:
-            raise ValueError(
-                f"{modality} features differ from the checkpoint: expected {len(names)} columns, "
-                f"got {len(actual_names)} (names or order do not match)."
-            )
-
-
-def verify_checkpoint_schema(path: str | Path, data_schema: DataSchema):
-    """Fail if the data columns differ from those the checkpoint was trained on."""
-    checkpoint = torch.load(path, map_location="cpu", weights_only=True)
-    model_schema = checkpoint.get("hyper_parameters", {}).get("model_schema", {})
-    if "data_schema" not in model_schema:
-        raise ValueError(
-            f"Checkpoint {path} has no model_schema.data_schema; it was not saved by this system."
-        )
-    expected = model_schema["data_schema"]["feature_names"]
-    check_schema(DataSchema.from_dict(expected), data_schema)

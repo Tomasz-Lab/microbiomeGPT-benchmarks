@@ -5,6 +5,7 @@ import pytest
 import torch
 from hydra.core.hydra_config import HydraConfig
 
+from mgptbench.models.layout import LayoutMismatchError
 from mgptbench.run_inference import run_inference
 
 pytestmark = pytest.mark.integration
@@ -71,4 +72,24 @@ def test_inference_refuses_checkpoint_with_disallowed_target(
     with caplog.at_level(logging.ERROR), pytest.raises(ValueError, match="os.system"):
         run_inference(cfg_infer)
     assert "Model not loaded" in caplog.text
+    assert list(tmp_path.glob("pred_*.csv")) == []
+
+
+def test_inference_on_data_missing_a_species_fails_before_predicting(
+    cfg_infer, trained_run_dir, tmp_path, tiny_dataset
+):
+    # Given: the taxonomy table without its last species, rows rescaled to 100
+    taxonomy = pd.read_csv(tiny_dataset.dir / f"taxonomy_{tiny_dataset.name}.csv", index_col=0)
+    dropped = taxonomy.columns[-1]
+    fewer = taxonomy.drop(columns=dropped)
+    fewer = fewer.div(fewer.sum(axis=1), axis=0) * 100
+    fewer.to_csv(tmp_path / "taxonomy_fewer.csv")
+    cfg_infer.modataset.modalities.taxonomy_metaphlan.path = str(tmp_path / "taxonomy_fewer.csv")
+    cfg_infer.task.checkpoint_path = str(trained_run_dir / "checkpoints" / "best.ckpt")
+    HydraConfig().set_config(cfg_infer)
+
+    # When / Then
+    with pytest.raises(LayoutMismatchError) as error:
+        run_inference(cfg_infer)
+    assert f"taxonomy_metaphlan: missing columns: {dropped}" in error.value.problems
     assert list(tmp_path.glob("pred_*.csv")) == []

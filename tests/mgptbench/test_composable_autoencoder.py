@@ -4,15 +4,18 @@ from torch import Tensor
 
 from mgptbench.models import Decoder, Encoder, Head, Latent, Tokenizer
 from mgptbench.models.autoencoder import ComposableAutoEncoder
-from mgptbench.schema import DataSchema
 
 EMBEDDING_DIM = 3
 LATENT_SIZE = 2
 BATCH_SIZE = 4
 
 
+def columns(layout: dict[str, dict]) -> dict[str, list[str]]:
+    return {modality: entry["layout"]["columns"] for modality, entry in layout.items()}
+
+
 class StubTokenizer(Tokenizer):
-    def __init__(self, data_schema: DataSchema):
+    def __init__(self, layout: dict[str, dict]):
         super().__init__()
         self.received_modalities: list[str] = []
         self._feature_embeddings = {
@@ -20,7 +23,7 @@ class StubTokenizer(Tokenizer):
                 len(names), EMBEDDING_DIM
             )
             * (index + 1)
-            for index, (modality, names) in enumerate(data_schema.feature_names.items())
+            for index, (modality, names) in enumerate(columns(layout).items())
         }
 
     def forward(self, inputs: dict[str, Tensor]) -> dict[str, Tensor]:
@@ -68,16 +71,20 @@ class StubHead(Head):
 
 
 @pytest.fixture
-def data_schema() -> DataSchema:
-    return DataSchema.from_dict(
-        {"taxonomy": ["taxon_0", "taxon_1"], "pathways": ["pathway_0", "pathway_1", "pathway_2"]}
-    )
+def layout() -> dict[str, dict]:
+    return {
+        "taxonomy": {"kind": "CompositionalTable", "layout": {"columns": ["taxon_0", "taxon_1"]}},
+        "pathways": {
+            "kind": "CompositionalTable",
+            "layout": {"columns": ["pathway_0", "pathway_1", "pathway_2"]},
+        },
+    }
 
 
 @pytest.fixture
-def model(data_schema) -> ComposableAutoEncoder:
+def model(layout) -> ComposableAutoEncoder:
     return ComposableAutoEncoder(
-        data_schema=data_schema,
+        layout=layout,
         tokenizer=StubTokenizer,
         encoder=StubEncoder(),
         latent=StubLatent(),
@@ -87,11 +94,11 @@ def model(data_schema) -> ComposableAutoEncoder:
 
 
 @pytest.fixture
-def inputs(data_schema) -> dict[str, Tensor]:
+def inputs(layout) -> dict[str, Tensor]:
     generator = torch.Generator().manual_seed(0)
     return {
         modality: torch.rand(BATCH_SIZE, len(names), generator=generator)
-        for modality, names in data_schema.feature_names.items()
+        for modality, names in columns(layout).items()
     }
 
 
@@ -111,7 +118,7 @@ def test_rejects_inputs_with_other_modalities(model, inputs, modalities):
         model(other_inputs)
 
 
-def test_processes_modalities_in_data_schema_order(model, inputs):
+def test_processes_modalities_in_layout_order(model, inputs):
     # Given
     reversed_inputs = dict(reversed(list(inputs.items())))
 
@@ -137,12 +144,12 @@ def test_decoder_queries_are_decoded_latent_plus_feature_embeddings(model, input
         torch.testing.assert_close(model.decoder.received_queries[modality], expected)
 
 
-def test_returns_one_reconstruction_per_modality_and_the_latent(model, inputs, data_schema):
+def test_returns_one_reconstruction_per_modality_and_the_latent(model, inputs, layout):
     # Given / When
     output = model(inputs)
 
     # Then
     assert list(output.reconstructions) == ["taxonomy", "pathways"]
-    for modality, names in data_schema.feature_names.items():
+    for modality, names in columns(layout).items():
         assert output.reconstructions[modality].shape == (BATCH_SIZE, len(names))
     assert output.latent.shape == (BATCH_SIZE, LATENT_SIZE)

@@ -178,7 +178,7 @@ class CompositionalTable(ModalityKind):
 
     def layout(self, data: pd.DataFrame) -> dict:
         """Ordered column names: {"columns": [...]}."""
-        pass
+        return {"columns": [str(column) for column in data.columns]}
 
 
 @dataclass(frozen=True)
