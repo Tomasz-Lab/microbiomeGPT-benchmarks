@@ -13,7 +13,7 @@ ADR 0012 keys batches by modality name and lets models infer their input dimensi
 
 - The contract is a class attribute for any model becasue then can be inspected without creating a model instance or loading data.
 
-- Training and factorization use the same `check_contract(contract, specs)` function to validate the `ModalitySpec`s selected for the run. Training checks them as soon as the data module is created, before building the model. A `ContractError` reports the violated count limit or names the unsupported modality and its kind.
+- Training and factorization use the same `check_contract(contract, specs)` function to validate the `ModalitySpec`s selected for the run. Both check them before loading any data, using the specs from the modality registry for the modality names selected in the config. A `ContractError` reports the violated count limit or names the unsupported modality and its kind.
 
 
 ## Consequences
