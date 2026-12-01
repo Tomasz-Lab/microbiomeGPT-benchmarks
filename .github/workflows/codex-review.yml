@@ -1,0 +1,23 @@
+name: Request Codex review
+
+on:
+  pull_request_target:
+    types: [opened, ready_for_review]
+
+permissions: {}
+
+jobs:
+  request-review:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Post Codex review request
+        env:
+          GH_TOKEN: ${{ secrets.CODEX_COMMENT_PAT }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh api --method POST \
+            "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" \
+            --raw-field 'body=@codex review' \
+            --jq '{author: .user.login, url: .html_url}'
