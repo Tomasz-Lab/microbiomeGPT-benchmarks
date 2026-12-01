@@ -23,6 +23,10 @@ class ModalityKind(ABC):
     def to_array(self, data: Any, ids: Sequence[str]) -> np.ndarray:
         """Numeric values of `data`, one row per sample, in the order of `ids`."""
 
+    @abstractmethod
+    def layout(self, data: Any) -> dict:
+        """D: 0014 the structure of `data` that model weights bind to, as plain JSON."""
+
 
 type Scope = Literal["per_sample", "reference"]
 
@@ -69,6 +73,9 @@ class Modality:
 
     def sample_ids(self) -> frozenset[str]:
         return self.spec.kind.sample_ids(self.data)
+
+    def layout(self) -> dict:
+        pass
 
     def select_samples(self, ids: Sequence[str]) -> "Modality":
         return Modality(spec=self.spec, data=self.spec.kind.select_samples(self.data, ids))
