@@ -25,18 +25,6 @@ This project uses the following development tools:
 | **Mypy** | Static type checking | `make typecheck` |
 
 
-## 📓 Jupyter Notebooks
-
-Register the kernel to access project dependencies in notebooks:
-
-```bash
-make kernel   # Register kernel (one time)
-make jupyter  # Launch Jupyter
-```
-
-Select kernel "Python (mgptbench)" in your notebook.
-
-
 ## Configuration Management Principles
 
 - Hydra: Model parameters, training settings, and experiment-specific options belong in Hydra configs. Hydra supports configuration composition and CLI overrides. (Hydra documentation)

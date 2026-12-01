@@ -1,4 +1,4 @@
-.PHONY: help install setup hooks clean check fix lint format-check typecheck kernel jupyter wandb-sync wandb-sync-dry
+.PHONY: help install setup hooks clean check fix lint format-check typecheck wandb-sync wandb-sync-dry
 
 help:
 	@echo "Available commands:"
@@ -14,10 +14,6 @@ help:
 	@echo "  make lint          - Run Ruff linting"
 	@echo "  make format-check  - Check Ruff formatting"
 	@echo "  make typecheck     - Run mypy"
-	@echo ""
-	@echo "Jupyter"
-	@echo "  make kernel        - Register Jupyter kernel"
-	@echo "  make jupyter       - Launch Jupyter Notebook"
 	@echo ""
 	@echo "W&B"
 	@echo "  make wandb-sync     - Upload unsynced offline runs from OUTPUT_HYDRA and OUTPUT_MULTIRAN_HYDRA"
@@ -53,16 +49,6 @@ typecheck:
 fix:
 	uv run ruff check --fix .
 	uv run ruff format .
-
-# -----------------------------------------
-# Jupyter
-# -----------------------------------------
-
-kernel:
-	uv run python -m ipykernel install --user --name=mgptbench --display-name "Python (mgptbench)"
-
-jupyter:
-	uv run jupyter notebook
 
 # -----------------------------------------
 # W&B
