@@ -104,7 +104,7 @@ class MultiOmicsDataset:
 
         The one row order of the dataset: splitters, tensors and predictions all follow it.
         """
-        ids = set()
+        ids: set[str] = set()
         for modality_ids in self._per_sample_ids().values():
             ids |= modality_ids
         return tuple(sorted(ids))
