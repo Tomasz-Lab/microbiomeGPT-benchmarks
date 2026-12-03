@@ -25,11 +25,17 @@ from mgptbench.models.autoencoder import (
     GutFormerLatent,
     GutFormerTokenizer,
 )
-from mgptbench.schema import DataSchema
 from mgptbench.utils.hydra_utils import cfg_to_plain_dict, instantiate
 from settings.hydra import CONFIG_PATH
 
 REFERENCE_PATH = Path(__file__).parents[1] / "data" / "gut_former_reference.pt"
+
+
+def table_layout(feature_names: dict[str, list[str]]) -> dict[str, dict]:
+    return {
+        modality: {"kind": "CompositionalTable", "layout": {"columns": list(names)}}
+        for modality, names in feature_names.items()
+    }
 
 
 @pytest.fixture(scope="module")
@@ -37,11 +43,11 @@ def reference() -> dict:
     return torch.load(REFERENCE_PATH, map_location="cpu", weights_only=True)
 
 
-def build_small_gut_former(data_schema: DataSchema, embedding_dim: int, latent_size: int):
+def build_small_gut_former(layout: dict[str, dict], embedding_dim: int, latent_size: int):
     """[purbancz] GutFormer's components at the reference's small sizes; GutFormer itself
     has its sizes frozen."""
     return ComposableAutoEncoder(
-        data_schema=data_schema,
+        layout=layout,
         tokenizer=partial(GutFormerTokenizer, embedding_dim=embedding_dim),
         encoder=GutFormerEncoder(embedding_dim),
         latent=GutFormerLatent(embedding_dim, latent_size),
@@ -57,7 +63,7 @@ def test_frozen_gutformer_components_reproduce_saved_reference_outputs(reference
         # [purbancz] The reference was generated with torch.manual_seed(0). Intentionally different
         torch.manual_seed(42)
         model = build_small_gut_former(
-            DataSchema.from_dict(reference["feature_names"]), **reference["model_config"]
+            table_layout(reference["feature_names"]), **reference["model_config"]
         ).eval()
     model.load_state_dict(reference["state_dict"])  # [purbancz] strict: every weight
     # The reference was saved with the original (batch, features, 1) shape
@@ -80,7 +86,7 @@ def test_gut_former_config_builds_the_frozen_model_at_original_sizes(reference):
     model_schema = cfg_to_plain_dict(
         OmegaConf.load(Path(CONFIG_PATH) / "model" / "gut_former.yaml")
     )
-    model_schema["data_schema"] = DataSchema.from_dict(reference["feature_names"]).to_config()
+    model_schema["layout"] = table_layout(reference["feature_names"])
 
     # When
     model = instantiate(model_schema).eval()

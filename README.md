@@ -109,9 +109,10 @@ Training and inference run on [PyTorch Lightning](https://lightning.ai/docs/pyto
 steps, and `MultiOmicsDataModule` (`src/mgptbench/datamodules/`) splits the loaded data into batches. Both
 can be used directly from notebooks or HPC scripts without Hydra.
 
-After `setup()`, the data module exposes a `DataSchema` (`src/mgptbench/schema.py`) with the
-feature names of each modality. The model takes the schema and reads its input sizes from
-it, so the runners don't pass data dimensions to the model.
+The model is built from the layout of the loaded data (`MultiOmicsDataset.layout()`, ADR 0014):
+for each modality its kind and, for tables, the ordered column names. The model reads its input
+sizes from it and keeps it in the checkpoint, so resume and inference fail before the first batch
+when the data has other features, another order or other modalities.
 
 Models are composed from components (ADR 0006).
 
@@ -137,7 +138,7 @@ as in the [Lightning style guide](https://lightning.ai/docs/pytorch/stable/start
 is chosen in config, like the model: `conf/system/autoencoder.yaml` points to `AutoEncoderSystem`.
 To try another training system, add a config to `conf/system/` and select it with
 `system=<name>`; the system must accept the same constructor arguments as `AutoEncoderSystem`
-(`model`, `loss_fn`, `optimizer`, `model_config`, `data_schema`).
+(`model_schema`, `loss`, `optimizer`).
 
 ### Train from scratch
 

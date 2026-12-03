@@ -4,7 +4,7 @@ import hydra
 from omegaconf import DictConfig
 
 from data.load import load_dataset
-from mgptbench.system import verify_checkpoint_schema
+from mgptbench.models.layout import check_layout
 from mgptbench.utils.hydra_utils import load_from_checkpoint
 from mgptbench.utils.log_config import setup_logging
 from mgptbench.utils.trainer import ensure_prediction_writer
@@ -30,8 +30,7 @@ def run_inference(cfg: DictConfig, **_: object) -> None:
     dataset = load_dataset(hydra.utils.instantiate(cfg.modataset))
     datamodule = hydra.utils.instantiate(cfg.datamodule)(dataset=dataset)
 
-    verify_checkpoint_schema(cfg.task.checkpoint_path, datamodule.data_schema())
-
     system = load_from_checkpoint(cfg.system, cfg.task.checkpoint_path)
+    check_layout(system.model.layout, datamodule.dataset.layout())  # D: 0014
 
     trainer.predict(system, datamodule=datamodule, return_predictions=False)

@@ -9,12 +9,12 @@ from data.load import load_dataset
 from data.modalities.registry import MODALITIES
 from mgptbench.models.base import MicrobiomeModel
 from mgptbench.models.contract import check_contract
-from mgptbench.system import verify_checkpoint_schema
+from mgptbench.models.layout import check_layout
 from mgptbench.utils.checkpoints import prepare_resume_checkpoint
 from mgptbench.utils.data_state import data_state
 from mgptbench.utils.environment import environment_state
 from mgptbench.utils.git_state import git_state
-from mgptbench.utils.hydra_utils import cfg_to_plain_dict
+from mgptbench.utils.hydra_utils import cfg_to_plain_dict, load_from_checkpoint
 from mgptbench.utils.log_config import setup_logging
 
 log = logging.getLogger(__name__)
@@ -41,18 +41,16 @@ def run_training(cfg: DictConfig, **_: object) -> None:
     dataset_spec = hydra.utils.instantiate(cfg.modataset)
     dataset = load_dataset(dataset_spec)
     datamodule = hydra.utils.instantiate(cfg.datamodule)(dataset=dataset)
-    data_schema = datamodule.data_schema()
+    layout = datamodule.dataset.layout()
 
-    if cfg.task.resume_from is not None:
-        verify_checkpoint_schema(cfg.task.resume_from, data_schema)
-
-    model_schema = cfg_to_plain_dict(cfg.model)
-    model_schema["data_schema"] = data_schema.to_config()
-
-    # D: 0001
-    system = hydra.utils.instantiate(cfg.system)(
-        model_schema=model_schema,
-    )
+    if cfg.task.resume_from is None:
+        # D: 0001, 0014 the model is built from the data layout and stores it in the checkpoint
+        model_schema = {**cfg_to_plain_dict(cfg.model), "layout": layout}
+        system = hydra.utils.instantiate(cfg.system)(model_schema=model_schema)
+    else:
+        # D: 0014 resume continues the trained model, so it is rebuilt from the checkpoint
+        system = load_from_checkpoint(cfg.system, cfg.task.resume_from)
+        check_layout(system.model.layout, layout)
 
     trainer = hydra.utils.instantiate(cfg.trainer)
 

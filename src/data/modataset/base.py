@@ -109,6 +109,13 @@ class MultiOmicsDataset:
             ids |= modality_ids
         return tuple(sorted(ids))
 
+    def layout(self) -> dict[str, dict]:
+        """D: 0014 kind and layout of every modality: {name: {"kind": ..., "layout": {...}}}."""
+        return {
+            name: {"kind": type(modality.spec.kind).__name__, "layout": modality.layout()}
+            for name, modality in self.modalities.items()
+        }
+
     def __getitem__(self, name: str) -> Modality:
         return self.modalities[name]
 
