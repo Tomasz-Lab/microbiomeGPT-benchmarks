@@ -55,6 +55,19 @@ source .venv/bin/activate
 
 Run all tests with `uv run pytest`, or a specific test file with `uv run pytest tests/nmf/test_bicv.py`.
 
+### 📓 Jupyter Notebooks (optional)
+
+Jupyter is not installed by default. It lives in the opt-in `notebooks` dependency group, which the targets below install on first use:
+
+```bash
+make kernel   # Register the "Python (mgptbench)" kernel (one time)
+make jupyter  # Launch Jupyter Notebook
+```
+
+Then select the "Python (mgptbench)" kernel in your notebook.
+
+> Note: a plain `uv sync` (or `make install`) removes packages that are not in the default groups, including Jupyter.
+
 ## 📂 Data
 
 A dataset is declared by a recipe in `conf/modataset/<name>.yaml`: which modalities it contains,
