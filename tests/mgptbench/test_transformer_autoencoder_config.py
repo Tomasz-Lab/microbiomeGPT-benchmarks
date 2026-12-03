@@ -96,7 +96,7 @@ def test_overrides_reach_the_components(data_schema):
     ]
     assert stack_settings(model.decoder.stack) == [(4, 0.1, 2048)]
     inputs = {
-        modality: torch.rand(BATCH_SIZE, len(names), 1)
+        modality: torch.rand(BATCH_SIZE, len(names))
         for modality, names in data_schema.feature_names.items()
     }
     assert model(inputs).latent.shape == (BATCH_SIZE, 8)

@@ -173,6 +173,10 @@ class CompositionalTable(ModalityKind):
     def select_samples(self, data: pd.DataFrame, ids: Sequence[str]) -> pd.DataFrame:
         return data.loc[data.index.intersection(ids)]
 
+    def to_array(self, data: pd.DataFrame, ids: Sequence[str]) -> np.ndarray:
+        array: np.ndarray = data.loc[list(ids)].to_numpy(dtype=np.float32)
+        return array
+
 
 @dataclass(frozen=True)
 class Graph(ModalityKind):
@@ -186,3 +190,6 @@ class Graph(ModalityKind):
 
     def select_samples(self, data: Any, ids: Sequence[str]) -> Any:
         pass
+
+    def to_array(self, data: Any, ids: Sequence[str]) -> np.ndarray:
+        raise NotImplementedError("Graph modalities are not supported yet.")

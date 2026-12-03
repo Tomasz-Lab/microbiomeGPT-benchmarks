@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Iterable
 from pathlib import Path
 
 import lightning.pytorch as L
@@ -13,29 +14,21 @@ from mgptbench.utils.hydra_utils import instantiate
 log = logging.getLogger(__name__)
 
 
-def _batch_to_inputs(batch: tuple[Tensor, Tensor]) -> dict[str, Tensor]:
-    # [purbancz] Now BacteriaDataset yields (taxonomy, pathways); models take a dict keyed by
-    # modality.
-    # TODO: in #69 this could be the responsibility of DataLoader to return data in the
-    #  "expected" format. System should just get the data and doesn't care
-    taxonomy, pathways = batch
-    return {"taxonomy": taxonomy, "pathways": pathways}
+def _batch_size(batch: dict[str, Tensor]) -> int:
+    # Every modality has one row per sample
+    return len(next(iter(batch.values())))
 
 
-def _stage_metrics() -> MetricCollection:
+def _stage_metrics(modalities: Iterable[str]) -> MetricCollection:
     # Each metric gets its own inputs, so no shared compute groups
     return MetricCollection(
-        {
-            "loss": MeanMetric(),
-            "taxonomy_mse": MeanSquaredError(),
-            "pathways_mse": MeanSquaredError(),
-        },
+        {"loss": MeanMetric(), **{f"{m}_mse": MeanSquaredError() for m in modalities}},
         compute_groups=False,
     )
 
 
 class AutoEncoderSystem(L.LightningModule):
-    """Training, validation and prediction steps for a taxonomy/pathways autoencoder.
+    """Training, validation and prediction steps for an autoencoder over any set of modalities.
 
     The constructor arguments are stored in the checkpoint, so `load_from_checkpoint` rebuilds
     the network (including its data schema) without the original data or Hydra config.
@@ -60,8 +53,8 @@ class AutoEncoderSystem(L.LightningModule):
         self.optimizer_fn = instantiate(optimizer)
 
         # Separate attributes, not ModuleDict keys: "train" clashes with nn.Module.train
-        self.train_metrics = _stage_metrics()
-        self.val_metrics = _stage_metrics()
+        self.train_metrics = _stage_metrics(model.modalities)
+        self.val_metrics = _stage_metrics(model.modalities)
         # D: 0003 best so far val_loss and its epoch, as `val/acc_best` in lightning-hydra-template
         self.val_loss_best = MinMetric()
         self.val_loss_best_epoch = 0
@@ -73,18 +66,16 @@ class AutoEncoderSystem(L.LightningModule):
     def _shared_step(self, batch, stage: str):
         if self.loss_fn is None:
             raise ValueError("A loss function is required for training and validation.")
-        inputs = _batch_to_inputs(batch)
-        reconstructions = self(inputs).reconstructions
-        xt, xp = inputs["taxonomy"], inputs["pathways"]
-        xt_pred, xp_pred = reconstructions["taxonomy"], reconstructions["pathways"]
-        loss = self.loss_fn(xt, xt_pred, xp, xp_pred)
 
-        # Metric objects accumulate over the epoch and sync across devices themselves;
-        # Lightning calls compute() and reset() at epoch end
+        reconstructions = self(batch).reconstructions
+        loss = self.loss_fn(batch, reconstructions)
+
         metrics = self.train_metrics if stage == "train" else self.val_metrics
-        metrics["loss"].update(loss.detach(), weight=xt.size(0))
-        metrics["taxonomy_mse"].update(xt_pred, xt)
-        metrics["pathways_mse"].update(xp_pred, xp)
+        metrics["loss"].update(loss.detach(), weight=_batch_size(batch))
+
+        for modality, target in batch.items():
+            metrics[f"{modality}_mse"].update(reconstructions[modality], target)
+
         self.log_dict(
             {f"{stage}_{name}": metric for name, metric in metrics.items()},
             on_step=False,
@@ -115,11 +106,8 @@ class AutoEncoderSystem(L.LightningModule):
         self._shared_step(batch, "val")
 
     def predict_step(self, batch, batch_idx):
-        output = self(_batch_to_inputs(batch))
-        predictions = {
-            modality: values.squeeze(-1) for modality, values in output.reconstructions.items()
-        }
-        return {**predictions, "latent": output.latent}
+        output = self(batch)
+        return {**output.reconstructions, "latent": output.latent}
 
     def configure_optimizers(self):
         if self.optimizer_fn is None:
