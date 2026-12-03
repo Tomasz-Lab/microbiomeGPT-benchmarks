@@ -6,6 +6,9 @@ from hydra.core.hydra_config import HydraConfig
 from omegaconf import DictConfig
 
 from data.load import load_dataset
+from data.modalities.registry import MODALITIES
+from mgptbench.models.base import MicrobiomeModel
+from mgptbench.models.contract import check_contract
 from mgptbench.system import verify_checkpoint_schema
 from mgptbench.utils.checkpoints import prepare_resume_checkpoint
 from mgptbench.utils.data_state import data_state
@@ -17,6 +20,15 @@ from mgptbench.utils.log_config import setup_logging
 log = logging.getLogger(__name__)
 
 
+def _check_model_contract(cfg: DictConfig) -> None:
+    """D: 0013 fail on modalities the model cannot use, before loading data."""
+    model_class = hydra.utils.get_object(cfg.model._target_)
+    if not issubclass(model_class, MicrobiomeModel):
+        raise TypeError(f"{model_class.__name__} is not a MicrobiomeModel")
+    specs = [MODALITIES.get(name) for name in cfg.datamodule.modalities]
+    check_contract(model_class.contract, specs)
+
+
 def run_training(cfg: DictConfig, **_: object) -> None:
     # Setting up project
     setup_logging(logging.INFO if cfg.task.verbose else logging.WARNING)
@@ -25,6 +37,7 @@ def run_training(cfg: DictConfig, **_: object) -> None:
 
     L.seed_everything(cfg.task.seed, workers=True)
 
+    _check_model_contract(cfg)
     dataset_spec = hydra.utils.instantiate(cfg.modataset)
     dataset = load_dataset(dataset_spec)
     datamodule = hydra.utils.instantiate(cfg.datamodule)(dataset=dataset)
