@@ -35,9 +35,11 @@ build-backend = "hatchling.build"
 dev = [
     "ruff (>=0.14.0,<0.15.0)",
     "mypy (>=1.19.0,<2.0.0)",
+    "pytest>=9.2.0,<10.0.0",
+]
+notebooks = [
     "jupyter (>=1.1.0,<2.0.0)",
     "ipykernel (>=7.1.0,<8.0.0)",
-    "pytest>=9.2.0,<10.0.0",
 ]
 
 [tool.ruff]
@@ -53,7 +55,6 @@ select = [
     "UP",   # pyupgrade (modern Python syntax)
 ]
 ignore = ["E501"]  # Let formatter handle line length
-exclude = ["*.ipynb"] #TODO: Remove when notebook are removed from repo
 
 [tool.ruff.format]
 quote-style = "double"

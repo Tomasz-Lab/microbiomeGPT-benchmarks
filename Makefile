@@ -15,7 +15,7 @@ help:
 	@echo "  make format-check  - Check Ruff formatting"
 	@echo "  make typecheck     - Run mypy"
 	@echo ""
-	@echo "Jupyter"
+	@echo "Jupyter (installs the opt-in 'notebooks' dependency group)"
 	@echo "  make kernel        - Register Jupyter kernel"
 	@echo "  make jupyter       - Launch Jupyter Notebook"
 	@echo ""
@@ -59,10 +59,10 @@ fix:
 # -----------------------------------------
 
 kernel:
-	uv run python -m ipykernel install --user --name=mgptbench --display-name "Python (mgptbench)"
+	uv run --group notebooks python -m ipykernel install --user --name=mgptbench --display-name "Python (mgptbench)"
 
 jupyter:
-	uv run jupyter notebook
+	uv run --group notebooks jupyter notebook
 
 # -----------------------------------------
 # W&B
