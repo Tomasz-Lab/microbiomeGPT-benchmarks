@@ -2,8 +2,11 @@
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from typing import ClassVar
 
 from torch import Tensor, nn
+
+from mgptbench.models.contract import ModelContract
 
 
 @dataclass
@@ -18,6 +21,12 @@ class RepresentationOutput:
 
 
 class MicrobiomeModel(nn.Module, ABC):
+    contract: ClassVar[ModelContract]
+    """Modality kinds and number of modalities the model accepts - ADR 0013."""
+
+    layout: dict[str, dict]
+    """Layout of the data the model was built from - ADR 0014."""
+
     @abstractmethod
     def forward(self, inputs: dict[str, Tensor]) -> RepresentationOutput:
         """[purbancz] inputs: modality -> (batch_size, num_features, 1)."""

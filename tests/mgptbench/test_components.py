@@ -16,12 +16,15 @@ from mgptbench.models.components import (
     SharedTransformerDecoder,
 )
 from mgptbench.models.components._transformer_stack import TransformerStack
-from mgptbench.schema import DataSchema
 
 EMBEDDING_DIM = 8
 LATENT_SIZE = 4
 BATCH_SIZE = 3
 STACK = {"num_layers": 1, "num_heads": 2, "dropout": 0.0, "feedforward_dim": 16}
+
+
+def columns(layout: dict[str, dict]) -> dict[str, list[str]]:
+    return {modality: entry["layout"]["columns"] for modality, entry in layout.items()}
 
 
 class FirstTokenPooling(Pooling):
@@ -44,18 +47,22 @@ class LinearPooling(Pooling):
 
 
 @pytest.fixture
-def data_schema() -> DataSchema:
-    return DataSchema.from_dict(
-        {"taxonomy": ["taxon_0", "taxon_1"], "pathways": ["pathway_0", "pathway_1", "pathway_2"]}
-    )
+def layout() -> dict[str, dict]:
+    return {
+        "taxonomy": {"kind": "CompositionalTable", "layout": {"columns": ["taxon_0", "taxon_1"]}},
+        "pathways": {
+            "kind": "CompositionalTable",
+            "layout": {"columns": ["pathway_0", "pathway_1", "pathway_2"]},
+        },
+    }
 
 
 @pytest.fixture
-def inputs(data_schema) -> dict[str, Tensor]:
+def inputs(layout) -> dict[str, Tensor]:
     generator = torch.Generator().manual_seed(0)
     return {
         modality: torch.rand(BATCH_SIZE, len(names), 1, generator=generator)
-        for modality, names in data_schema.feature_names.items()
+        for modality, names in columns(layout).items()
     }
 
 
@@ -94,24 +101,24 @@ def test_stack_rejects_num_heads_that_do_not_divide_embedding_dim():
         JointTransformerEncoder(EMBEDDING_DIM, stacks=[STACK | {"num_heads": 3}])
 
 
-def test_tokenizer_token_is_value_projection_plus_feature_embedding(data_schema, inputs):
+def test_tokenizer_token_is_value_projection_plus_feature_embedding(layout, inputs):
     # Given
-    tokenizer = FeatureEmbeddingTokenizer(data_schema, EMBEDDING_DIM)
+    tokenizer = FeatureEmbeddingTokenizer(layout, EMBEDDING_DIM)
 
     # When
     tokens = tokenizer(inputs)
 
     # Then
-    for modality, names in data_schema.feature_names.items():
+    for modality, names in columns(layout).items():
         embeddings = tokenizer.feature_embeddings(modality)
         assert embeddings.shape == (len(names), EMBEDDING_DIM)
         expected = tokenizer.value_projection(inputs[modality]) + embeddings
         torch.testing.assert_close(tokens[modality], expected)
 
 
-def test_encoder_concatenates_modalities_into_one_sequence(data_schema, inputs):
+def test_encoder_concatenates_modalities_into_one_sequence(layout, inputs):
     # Given
-    tokens = FeatureEmbeddingTokenizer(data_schema, EMBEDDING_DIM)(inputs)
+    tokens = FeatureEmbeddingTokenizer(layout, EMBEDDING_DIM)(inputs)
     encoder = JointTransformerEncoder(EMBEDDING_DIM, stacks=[STACK])
 
     # When
@@ -239,10 +246,10 @@ def test_head_projects_each_feature_to_one_value():
     assert reconstruction.shape == (BATCH_SIZE, 5, 1)
 
 
-def test_linear_layers_start_with_zero_bias(data_schema):
+def test_linear_layers_start_with_zero_bias(layout):
     # Given
     components = [
-        FeatureEmbeddingTokenizer(data_schema, EMBEDDING_DIM),
+        FeatureEmbeddingTokenizer(layout, EMBEDDING_DIM),
         JointTransformerEncoder(EMBEDDING_DIM, stacks=[STACK, STACK]),
         PooledLinearLatent(EMBEDDING_DIM, LATENT_SIZE, pooling=MeanPooling()),
         SharedTransformerDecoder(EMBEDDING_DIM, stack=STACK),
@@ -262,11 +269,11 @@ def test_linear_layers_start_with_zero_bias(data_schema):
     assert all(torch.all(layer.bias == 0) for layer in linear_layers)
 
 
-def test_components_compose_into_an_autoencoder(data_schema, inputs):
+def test_components_compose_into_an_autoencoder(layout, inputs):
     # Given
     model = ComposableAutoEncoder(
-        data_schema=data_schema,
-        tokenizer=lambda schema: FeatureEmbeddingTokenizer(schema, EMBEDDING_DIM),
+        layout=layout,
+        tokenizer=lambda layout: FeatureEmbeddingTokenizer(layout, EMBEDDING_DIM),
         encoder=JointTransformerEncoder(EMBEDDING_DIM, stacks=[STACK, STACK]),
         latent=PooledLinearLatent(EMBEDDING_DIM, LATENT_SIZE, pooling=MeanPooling()),
         decoder=SharedTransformerDecoder(EMBEDDING_DIM, stack=STACK),
@@ -274,9 +281,9 @@ def test_components_compose_into_an_autoencoder(data_schema, inputs):
     )
 
     # When
-    output = model(inputs)
+    output = model({modality: values.squeeze(-1) for modality, values in inputs.items()})
 
     # Then
-    for modality, names in data_schema.feature_names.items():
-        assert output.reconstructions[modality].shape == (BATCH_SIZE, len(names), 1)
+    for modality, names in columns(layout).items():
+        assert output.reconstructions[modality].shape == (BATCH_SIZE, len(names))
     assert output.latent.shape == (BATCH_SIZE, LATENT_SIZE)

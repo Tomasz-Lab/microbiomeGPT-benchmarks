@@ -3,7 +3,6 @@ from abc import ABC, abstractmethod
 from torch import Tensor, nn
 
 from mgptbench.models.components._initialization import xavier_init_
-from mgptbench.schema import DataSchema
 
 
 class Tokenizer(nn.Module, ABC):
@@ -27,14 +26,14 @@ class Tokenizer(nn.Module, ABC):
 class FeatureEmbeddingTokenizer(Tokenizer):
     """[purbancz] Token = shared projection of the value + identity embedding of the feature."""
 
-    def __init__(self, data_schema: DataSchema, embedding_dim: int):
+    def __init__(self, layout: dict[str, dict], embedding_dim: int):
         super().__init__()
         self.embedding_dim = embedding_dim
         self.value_projection = nn.Linear(1, embedding_dim)
         self.embeddings = nn.ModuleDict(
             {
-                modality: nn.Embedding(len(names), embedding_dim)
-                for modality, names in data_schema.feature_names.items()
+                modality: nn.Embedding(len(entry["layout"]["columns"]), embedding_dim)
+                for modality, entry in layout.items()
             }
         )
         self.reset_parameters()

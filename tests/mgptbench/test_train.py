@@ -12,6 +12,7 @@ import yaml
 from hydra.core.hydra_config import HydraConfig
 from omegaconf import open_dict, read_write
 
+from mgptbench.models.layout import LayoutMismatchError
 from mgptbench.run_training import run_training
 from mgptbench.utils.data_state import file_sha256
 
@@ -105,6 +106,26 @@ def test_train_restores_from_resume_from_checkpoint(cfg_train, trained_run_dir, 
     # Then
     copied_path = os.path.realpath(tmp_path / "checkpoints" / "last.ckpt")
     assert f"Restoring states from the checkpoint path at {copied_path}" in caplog.text
+
+
+def test_resume_on_data_missing_a_species_fails_before_training(
+    cfg_train, trained_run_dir, tmp_path, tiny_dataset
+):
+    # Given: the taxonomy table without its last species, rows rescaled to 100
+    taxonomy = pd.read_csv(tiny_dataset.dir / f"taxonomy_{tiny_dataset.name}.csv", index_col=0)
+    dropped = taxonomy.columns[-1]
+    fewer = taxonomy.drop(columns=dropped)
+    fewer = fewer.div(fewer.sum(axis=1), axis=0) * 100
+    fewer.to_csv(tmp_path / "taxonomy_fewer.csv")
+    cfg_train.modataset.modalities.taxonomy_metaphlan.path = str(tmp_path / "taxonomy_fewer.csv")
+    cfg_train.task.resume_from = str(trained_run_dir / "checkpoints" / "last.ckpt")
+    HydraConfig().set_config(cfg_train)
+
+    # When / Then
+    with pytest.raises(LayoutMismatchError) as error:
+        run_training(cfg_train)
+    assert f"taxonomy_metaphlan: missing columns: {dropped}" in error.value.problems
+    assert not (tmp_path / "checkpoints").exists()
 
 
 def test_best_epoch_and_checkpoints_are_logged(cfg_train, tmp_path):

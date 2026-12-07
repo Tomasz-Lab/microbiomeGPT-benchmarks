@@ -8,7 +8,9 @@ from hydra.core.hydra_config import HydraConfig
 from omegaconf import DictConfig
 
 from data.load import load_dataset
+from data.modalities.registry import MODALITIES
 from data.modataset.base import MultiOmicsDataset
+from mgptbench.models.contract import check_contract
 from mgptbench.nmf.nmf_core import NMF
 from mgptbench.utils.data_prep import collapse_to_genus as to_genus
 from mgptbench.utils.data_prep import filter_samples, train_val_split
@@ -36,6 +38,8 @@ def prepare_nmf_input(
 
 def load_nmf_input(cfg: DictConfig) -> pd.DataFrame:
     """Load the configured dataset and prepare the NMF input from `cfg.task`."""
+    # D: 0013 fail on a modality NMF cannot use, before loading data.
+    check_contract(NMF.contract, [MODALITIES.get(cfg.task.modality)])
     dataset = load_dataset(hydra.utils.instantiate(cfg.modataset))
     return prepare_nmf_input(
         dataset,

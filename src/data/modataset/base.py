@@ -1,5 +1,6 @@
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from functools import cached_property
 
 import pandas as pd
 
@@ -96,6 +97,24 @@ class MultiOmicsDataset:
         ids_by_modality = self._per_sample_ids()
         self._check_samples_aligned(ids_by_modality)
         self._check_metadata_covers_samples(ids_by_modality)
+
+    @cached_property
+    def sample_ids(self) -> tuple[str, ...]:
+        """IDs of the samples in the per-sample modalities, sorted.
+
+        The one row order of the dataset: splitters, tensors and predictions all follow it.
+        """
+        ids: set[str] = set()
+        for modality_ids in self._per_sample_ids().values():
+            ids |= modality_ids
+        return tuple(sorted(ids))
+
+    def layout(self) -> dict[str, dict]:
+        """D: 0014 kind and layout of every modality: {name: {"kind": ..., "layout": {...}}}."""
+        return {
+            name: {"kind": type(modality.spec.kind).__name__, "layout": modality.layout()}
+            for name, modality in self.modalities.items()
+        }
 
     def __getitem__(self, name: str) -> Modality:
         return self.modalities[name]

@@ -1,4 +1,4 @@
-# Lightning system (training/validation/prediction steps); the runner passes the model, loss, optimizer and data schema
+# Lightning system (training/validation/prediction steps); the runner passes the model (with the data layout), loss and optimizer
 _target_: mgptbench.system.AutoEncoderSystem
 _partial_: true
 _convert_: all # D: 0001
