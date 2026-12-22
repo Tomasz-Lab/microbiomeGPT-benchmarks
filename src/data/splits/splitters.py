@@ -1,7 +1,8 @@
 import pandas as pd
 from sklearn.model_selection import train_test_split
 
-from data.splits.base import Split, Splitter
+from data.sources.base import Source
+from data.splits.base import SampleId, Split, Splitter
 
 
 class RandomSplitter(Splitter):
@@ -80,3 +81,62 @@ class HoldoutCohortSplitter(Splitter):
             val=tuple(val.index),
             test=tuple(metadata.index[is_test]),
         )
+
+
+class PredefinedSplitter(Splitter):
+    """
+    Split prepared earlier, e.g. published with a paper: sample ids of each part come from a source.
+
+    Only the ids are used; other columns of the source are ignored. A part without a source is empty.
+    Together the parts must cover exactly the samples of the dataset.
+
+    Args:
+        train, val, test: Source of each part.
+        id_column: Column with the sample ids, the same in every source.
+    """
+
+    def __init__(
+        self,
+        train: Source[pd.DataFrame],
+        id_column: str,
+        val: Source[pd.DataFrame] | None = None,
+        test: Source[pd.DataFrame] | None = None,
+    ):
+        self.train = train
+        self.val = val
+        self.test = test
+        self.id_column = id_column
+
+    def split(self, metadata: pd.DataFrame) -> Split:
+        split = Split(
+            train=self._read_ids(self.train),
+            val=self._read_ids(self.val),
+            test=self._read_ids(self.test),
+        )
+
+        split_ids = {*split.train, *split.val, *split.test}
+        dataset_ids = set(metadata.index)
+        unknown = split_ids - dataset_ids
+        if unknown:
+            raise ValueError(
+                f"{len(unknown)} sample(s) of the split are not in the dataset, "
+                f"e.g. {sorted(unknown, key=str)[:5]}"
+            )
+        unassigned = dataset_ids - split_ids
+        if unassigned:
+            raise ValueError(
+                f"{len(unassigned)} sample(s) of the dataset are not in any part of the split, "
+                f"e.g. {sorted(unassigned, key=str)[:5]}"
+            )
+        return split
+
+    def _read_ids(self, source: Source[pd.DataFrame] | None) -> tuple[SampleId, ...]:
+        if source is None:
+            return ()
+        table = source.read()
+        if self.id_column not in table.columns:
+            raise ValueError(
+                f"Column '{self.id_column}' with sample ids not found in {source.describe().location}, "
+                f"its first columns: {list(table.columns[:5])}"
+            )
+        return tuple(table[self.id_column])

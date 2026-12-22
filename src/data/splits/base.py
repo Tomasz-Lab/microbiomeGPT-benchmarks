@@ -12,12 +12,12 @@ class Split:
     """
     Attributes:
         train: Sample ids used for training.
-        val: Sample ids used for validation.
+        val: Sample ids used for validation; empty when not used.
         test: Sample ids held out for final evaluation; empty when not used.
     """
 
     train: tuple[SampleId, ...]
-    val: tuple[SampleId, ...]
+    val: tuple[SampleId, ...] = ()
     test: tuple[SampleId, ...] = ()
 
     def __post_init__(self) -> None:
