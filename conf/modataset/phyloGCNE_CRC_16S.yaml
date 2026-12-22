@@ -13,4 +13,6 @@ modalities:
       _target_: data.sources.files.TreeSource
       path: ${oc.env:DATASET_DIR,data}/PhyloGCNE/phylogeny.nwk
 
-metadata: ???  # TODO: source of the per-sample metadata, sample ids (SRR..., ERR...) in the first column
+metadata:
+  _target_: data.sources.files.TsvSource
+  path: ${oc.env:DATASET_DIR,data}/PhyloGCNE/metadata.tsv

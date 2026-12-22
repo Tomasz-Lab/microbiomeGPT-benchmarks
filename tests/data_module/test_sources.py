@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 from skbio import TreeNode
 
-from data.sources.files import BiomSource, TreeSource
+from data.sources.files import BiomSource, TreeSource, TsvSource
 
 BIOM_PATH = Path(__file__).parents[1] / "data" / "test_table.biom"
 TREE_PATH = Path(__file__).parents[1] / "data" / "test_phylogeny.nwk"
@@ -37,3 +37,14 @@ def test_tree_source_keeps_underscores_in_names(tmp_path):
     tree = TreeSource(path).read()
 
     assert {tip.name for tip in tree.tips()} == {"s__Prevotella_copri", "s__Bacteroides_fragilis"}
+
+
+def test_tsv_source_reads_tab_separated_columns(tmp_path):
+    path = tmp_path / "metadata.tsv"
+    # The comma checks that only tabs separate columns.
+    path.write_text("sample_id\tgroup\ns1\tCRC, stage 1\ns2\tcontrol\n")
+
+    table = TsvSource(path).read()
+
+    expected = pd.DataFrame({"sample_id": ["s1", "s2"], "group": ["CRC, stage 1", "control"]})
+    pd.testing.assert_frame_equal(table, expected)
