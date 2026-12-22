@@ -16,7 +16,8 @@ def test_biom_source_reads_dataframe_with_expected_shape():
     table = BiomSource(BIOM_PATH).read()
 
     assert isinstance(table, pd.DataFrame)
-    assert table.shape == (412, 1495)
+    assert table.shape == (412, 1496)  # sample_id + 1495 taxa
+    assert table.columns[0] == "sample_id"
     assert not table.isna().any().any()
 
 

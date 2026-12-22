@@ -8,6 +8,10 @@ import numpy as np
 
 class ModalityKind(ABC):
     @abstractmethod
+    def set_sample_index(self, raw: Any) -> Any:
+        """Index `raw`, as read from a source, by sample id."""
+
+    @abstractmethod
     def validate(self, data: Any, name: str) -> Any:
         pass
 

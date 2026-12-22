@@ -1,6 +1,6 @@
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, replace
 from typing import Any
 
 import numpy as np
@@ -149,6 +149,10 @@ class CompositionalTable(ModalityKind):
         if self.column_pattern is not None:
             re.compile(self.column_pattern)
 
+    def set_sample_index(self, raw: pd.DataFrame) -> pd.DataFrame:
+        # The first column is the sample id.
+        return raw.set_index(raw.columns[0])
+
     def validate(self, data: pd.DataFrame, name: str) -> pd.DataFrame:
         self._check_unique_sample_ids(data, name)
         self._check_unique_columns(data, name)
@@ -229,6 +233,9 @@ class CompositionalTable(ModalityKind):
 class Graph(ModalityKind):
     directed: bool
 
+    def set_sample_index(self, raw: Any) -> Any:
+        raise NotImplementedError("Graph modalities are not supported yet.")
+
     def validate(self, data: Any, name: str) -> Any:
         raise NotImplementedError("Graph modalities are not supported yet.")
 
@@ -246,54 +253,84 @@ class Graph(ModalityKind):
 
 
 @dataclass(frozen=True)
-class PhylogeneticCompositionalTable(CompositionalTable):
-    """Compositional table with a phylogenetic tree.
+class PhylogeneticTable:
+    """Data of a `PhylogeneticCompositionalTable`: a table and the tree of its columns.
 
     Attributes:
+        table: One row per sample, one column per taxon.
         tree: Phylogenetic tree whose tips include every column of the table. It may have more tips
             than the table has columns, and their order does not have to match.
     """
 
-    tree: TreeNode = field(kw_only=True)
+    table: pd.DataFrame
+    tree: TreeNode
 
-    def validate(self, data: pd.DataFrame, name: str) -> pd.DataFrame:
-        data = super().validate(data, name)
-        self.check_if_not_duplicate_tips(name)
+
+@dataclass(frozen=True)
+class PhylogeneticCompositionalTable(CompositionalTable):
+    """Compositional table with a phylogenetic tree; its data is a `PhylogeneticTable`.
+
+    The tree comes with the data, so each dataset can use its own.
+    """
+
+    def set_sample_index(self, raw: PhylogeneticTable) -> PhylogeneticTable:
+        if not isinstance(raw, PhylogeneticTable):
+            raise TypeError(
+                f"Expected a table with a tree (PhylogeneticTableSource), got {type(raw).__name__}"
+            )
+        return replace(raw, table=super().set_sample_index(raw.table))
+
+    def validate(self, data: PhylogeneticTable, name: str) -> PhylogeneticTable:
+        super().validate(data.table, name)
+        self.check_if_not_duplicate_tips(data.tree, name)
         self.check_if_tips_match_compositional_table(data, name)
-        self.check_if_edges_have_lengths(name)
-        self.check_if_edges_are_not_negative(name)
+        self.check_if_edges_have_lengths(data.tree, name)
+        self.check_if_edges_are_not_negative(data.tree, name)
         return data
 
-    def check_if_not_duplicate_tips(self, name: str) -> None:
+    def sample_ids(self, data: PhylogeneticTable) -> frozenset[str]:
+        return super().sample_ids(data.table)
+
+    def select_samples(self, data: PhylogeneticTable, ids: Sequence[str]) -> PhylogeneticTable:
+        return replace(data, table=super().select_samples(data.table, ids))
+
+    def to_array(self, data: PhylogeneticTable, ids: Sequence[str]) -> np.ndarray:
+        return super().to_array(data.table, ids)
+
+    def layout(self, data: PhylogeneticTable) -> dict:
+        return super().layout(data.table)
+
+    def check_if_not_duplicate_tips(self, tree: TreeNode, name: str) -> None:
         # dropna=False: unnamed tips (None) count as duplicates of each other.
-        tip_counts = pd.Series([tip.name for tip in self.tree.tips()]).value_counts(
+        tip_counts = pd.Series([tip.name for tip in tree.tips()]).value_counts(
             sort=False, dropna=False
         )
         bad = tip_counts > 1
         if bad.any():
             raise DuplicateTipsError(name, tip_counts[bad])
 
-    def check_if_tips_match_compositional_table(self, data: pd.DataFrame, name: str) -> None:
-        tip_names = {tip.name for tip in self.tree.tips()}
-        positions = pd.Series(range(len(data.columns)), index=data.columns)
-        bad = [column not in tip_names for column in data.columns]
+    def check_if_tips_match_compositional_table(self, data: PhylogeneticTable, name: str) -> None:
+        tip_names = {tip.name for tip in data.tree.tips()}
+        columns = data.table.columns
+        positions = pd.Series(range(len(columns)), index=columns)
+        bad = [column not in tip_names for column in columns]
         if any(bad):
             raise TreeTipsMismatchError(name, positions[bad])
 
-    def check_if_edges_have_lengths(self, name: str) -> None:
+    def check_if_edges_have_lengths(self, tree: TreeNode, name: str) -> None:
         # skbio counts a missing length as 0, which silently gives wrong tip-to-tip distances.
         bad = [
             edge
-            for edge in self.tree.traverse(include_self=False)
+            for edge in tree.traverse(include_self=False)
             if edge.length is None or not np.isfinite(edge.length)
         ]
         if bad:
             raise MissingEdgeLengthsError(name, self._edge_lengths(bad))
 
-    def check_if_edges_are_not_negative(self, name: str) -> None:
+    def check_if_edges_are_not_negative(self, tree: TreeNode, name: str) -> None:
         bad = [
             edge
-            for edge in self.tree.traverse(include_self=False)
+            for edge in tree.traverse(include_self=False)
             if edge.length is not None and edge.length < 0
         ]
         if bad:

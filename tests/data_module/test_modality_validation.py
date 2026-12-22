@@ -16,6 +16,7 @@ from data.modalities.kinds import (
     NegativeValuesError,
     NonNumericColumnsError,
     PhylogeneticCompositionalTable,
+    PhylogeneticTable,
     RowsNotSumToTotalError,
     TreeTipsMismatchError,
 )
@@ -24,10 +25,13 @@ from data.modalities.registry import MODALITIES
 KIND = CompositionalTable(total=1.0)
 
 
-def phylogenetic_kind(newick: str) -> PhylogeneticCompositionalTable:
+PHYLOGENETIC_KIND = PhylogeneticCompositionalTable(total=1.0)
+
+
+def with_tree(table: pd.DataFrame, newick: str) -> PhylogeneticTable:
     # convert_underscores=False: by default skbio reads "species_a" as "species a".
     tree = TreeNode.read([newick], format="newick", convert_underscores=False)
-    return PhylogeneticCompositionalTable(total=1.0, tree=tree)
+    return PhylogeneticTable(table=table, tree=tree)
 
 
 def test_check_rows_sum_to_total_accepts_valid_data(compositional_table):
@@ -164,16 +168,16 @@ def test_registry_spec_accepts_sample_data(modality, sample_file):
     ids=["same_order", "other_order", "extra_tip"],
 )
 def test_phylogenetic_validate_accepts_tree_covering_all_columns(compositional_table, newick):
-    result = phylogenetic_kind(newick).validate(compositional_table, "taxonomy")
+    data = with_tree(compositional_table, newick)
 
-    assert result is compositional_table
+    assert PHYLOGENETIC_KIND.validate(data, "taxonomy") is data
 
 
 def test_phylogenetic_validate_runs_compositional_checks(compositional_table_wrong_sum):
+    data = with_tree(compositional_table_wrong_sum, "(species_a:1,species_b:2)root;")
+
     with pytest.raises(RowsNotSumToTotalError):
-        phylogenetic_kind("(species_a:1,species_b:2)root;").validate(
-            compositional_table_wrong_sum, "taxonomy"
-        )
+        PHYLOGENETIC_KIND.validate(data, "taxonomy")
 
 
 @pytest.mark.parametrize(
@@ -192,7 +196,9 @@ def test_phylogenetic_validate_runs_compositional_checks(compositional_table_wro
     ids=["column_not_a_tip", "duplicate_tips", "negative_lengths", "missing_lengths"],
 )
 def test_phylogenetic_validate_rejects_invalid_tree(compositional_table, newick, error, offenders):
+    data = with_tree(compositional_table, newick)
+
     with pytest.raises(error) as exc_info:
-        phylogenetic_kind(newick).validate(compositional_table, "taxonomy")
+        PHYLOGENETIC_KIND.validate(data, "taxonomy")
 
     assert sorted(exc_info.value.offenders.index) == offenders

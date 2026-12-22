@@ -1,0 +1,16 @@
+# PhyloGCNE CRC 16S: species table (BIOM) with its phylogenetic tree (Newick).
+_target_: data.modataset.base.MultiOmicsDatasetSpec
+_convert_: all
+name: phyloGCNE_CRC_16S
+
+modalities:
+  taxonomy_phylogenetic:
+    _target_: data.sources.files.PhylogeneticTableSource
+    table:
+      _target_: data.sources.files.BiomSource
+      path: ${oc.env:DATASET_DIR,data}/PhyloGCNE/table.biom
+    tree:
+      _target_: data.sources.files.TreeSource
+      path: ${oc.env:DATASET_DIR,data}/PhyloGCNE/phylogeny.nwk
+
+metadata: ???  # TODO: source of the per-sample metadata, sample ids (SRR..., ERR...) in the first column

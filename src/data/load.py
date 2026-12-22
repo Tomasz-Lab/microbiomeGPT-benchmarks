@@ -8,13 +8,12 @@ def load_dataset(dataset_spec: MultiOmicsDatasetSpec) -> MultiOmicsDataset:
     modalities = {}
     for name, source in dataset_spec.modalities.items():
         modality_spec = MODALITIES.get(name)
-        raw = source.read()
-        # The first column is the sample id, in the modality tables and in the metadata.
-        raw = raw.set_index(raw.columns[0])
+        raw = modality_spec.kind.set_sample_index(source.read())
         data = modality_spec.validate(raw)
         modalities[name] = Modality(spec=modality_spec, data=data)
 
     raw_metadata = dataset_spec.metadata.read()
+    # The first column is the sample id, as in the modality tables.
     metadata = raw_metadata.set_index(raw_metadata.columns[0])
 
     return MultiOmicsDataset(

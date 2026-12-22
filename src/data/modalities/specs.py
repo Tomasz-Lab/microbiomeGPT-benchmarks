@@ -1,5 +1,5 @@
 from data.modalities.base import ModalitySpec
-from data.modalities.kinds import CompositionalTable
+from data.modalities.kinds import CompositionalTable, PhylogeneticCompositionalTable
 
 # Column name conventions: every column of a modality must fully match its pattern.
 METAPHLAN_SPECIES = r"k__[^|]+\|p__[^|]+\|c__[^|]+\|o__[^|]+\|f__[^|]+\|g__[^|]+\|s__[^|]+"
@@ -10,6 +10,8 @@ GTDB_SPECIES = r"d__[^;]+;p__[^;]+;c__[^;]+;o__[^;]+;f__[^;]+;g__[^;]+;s__[^;]+"
 
 METACYC_PATHWAY = r"[^\s:]+: .+"
 """HUMAnN MetaCyc pathway, e.g. 'PWY-7221: guanosine ribonucleotides de novo biosynthesis'."""
+
+PHYLOGCNE_SPECIES = r"\d+"
 
 TAXONOMY = ModalitySpec(
     name="taxonomy",
@@ -61,10 +63,21 @@ PATHWAYS_HUMANN = ModalitySpec(
     description="MetaCyc pathway relative abundance from HUMAnN; columns are 'PWY-ID: description'.",
 )
 
+TAXONOMY_PHYLOGENETIC = ModalitySpec(
+    name="taxonomy_phylogenetic",
+    kind=PhylogeneticCompositionalTable(
+        total=1.0,
+        column_pattern=PHYLOGCNE_SPECIES,
+    ),
+    scope="per_sample",
+    description="Compositional table of species relative abundance with phylogenetic tree; columns are numeric IDs corresponding to nodes in the tree.",
+)
+
 ALL_SPECS = [
     TAXONOMY,
     PATHWAYS,
     TAXONOMY_METAPHLAN,
     TAXONOMY_SYLPH,
     PATHWAYS_HUMANN,
+    TAXONOMY_PHYLOGENETIC,
 ]
