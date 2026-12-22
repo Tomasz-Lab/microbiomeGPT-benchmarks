@@ -1,10 +1,11 @@
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
 import pandas as pd
+from skbio import TreeNode
 
 from data.modalities.base import ModalityKind
 
@@ -83,6 +84,41 @@ class DuplicateSampleIdsError(ModalityValidationError):
         super().__init__(modality, id_counts, "sample id(s) are not unique, occurrences")
 
 
+class DuplicateColumnsError(ModalityValidationError):
+    """Raised when some columns occur more than once; offenders are their counts, by column."""
+
+    def __init__(self, modality: str, column_counts: pd.Series) -> None:
+        super().__init__(modality, column_counts, "column(s) are not unique, occurrences")
+
+
+class TreeTipsMismatchError(ModalityValidationError):
+    """Raised when some table columns are not tips of the tree; offenders are their positions, by column."""
+
+    def __init__(self, modality: str, positions: pd.Series) -> None:
+        super().__init__(modality, positions, "column(s) are not tips of the tree, position")
+
+
+class DuplicateTipsError(ModalityValidationError):
+    """Raised when some tree tips share a name; offenders are their counts, by tip name."""
+
+    def __init__(self, modality: str, tip_counts: pd.Series) -> None:
+        super().__init__(modality, tip_counts, "tree tip name(s) are not unique, occurrences")
+
+
+class MissingEdgeLengthsError(ModalityValidationError):
+    """Raised when some tree edges have no finite length; offenders are the lengths, by name of the node below the edge."""
+
+    def __init__(self, modality: str, edge_lengths: pd.Series) -> None:
+        super().__init__(modality, edge_lengths, "tree edge(s) have missing or non-finite length")
+
+
+class NegativeEdgeLengthsError(ModalityValidationError):
+    """Raised when some tree edges have negative length; offenders are the lengths, by name of the node below the edge."""
+
+    def __init__(self, modality: str, edge_lengths: pd.Series) -> None:
+        super().__init__(modality, edge_lengths, "tree edge(s) have negative length", ".6g")
+
+
 @dataclass(frozen=True)
 class CompositionalTable(ModalityKind):
     """Table with one row per sample whose non-negative values sum to the same total.
@@ -115,6 +151,7 @@ class CompositionalTable(ModalityKind):
 
     def validate(self, data: pd.DataFrame, name: str) -> pd.DataFrame:
         self._check_unique_sample_ids(data, name)
+        self._check_unique_columns(data, name)
         if self.column_pattern is not None:
             self._check_column_names(data, name, self.column_pattern)
         self._check_is_numeric(data, name)
@@ -129,6 +166,12 @@ class CompositionalTable(ModalityKind):
         bad = id_counts > 1
         if bad.any():
             raise DuplicateSampleIdsError(name, id_counts[bad])
+
+    def _check_unique_columns(self, data: pd.DataFrame, name: str) -> None:
+        column_counts = data.columns.value_counts(sort=False)
+        bad = column_counts > 1
+        if bad.any():
+            raise DuplicateColumnsError(name, column_counts[bad])
 
     def _check_column_names(self, data: pd.DataFrame, name: str, column_pattern: str) -> None:
         pattern = re.compile(column_pattern)
@@ -200,3 +243,62 @@ class Graph(ModalityKind):
 
     def layout(self, data: Any) -> dict:
         raise NotImplementedError("Graph modalities are not supported yet.")
+
+
+@dataclass(frozen=True)
+class PhylogeneticCompositionalTable(CompositionalTable):
+    """Compositional table with a phylogenetic tree.
+
+    Attributes:
+        tree: Phylogenetic tree whose tips include every column of the table. It may have more tips
+            than the table has columns, and their order does not have to match.
+    """
+
+    tree: TreeNode = field(kw_only=True)
+
+    def validate(self, data: pd.DataFrame, name: str) -> pd.DataFrame:
+        data = super().validate(data, name)
+        self.check_if_not_duplicate_tips(name)
+        self.check_if_tips_match_compositional_table(data, name)
+        self.check_if_edges_have_lengths(name)
+        self.check_if_edges_are_not_negative(name)
+        return data
+
+    def check_if_not_duplicate_tips(self, name: str) -> None:
+        # dropna=False: unnamed tips (None) count as duplicates of each other.
+        tip_counts = pd.Series([tip.name for tip in self.tree.tips()]).value_counts(
+            sort=False, dropna=False
+        )
+        bad = tip_counts > 1
+        if bad.any():
+            raise DuplicateTipsError(name, tip_counts[bad])
+
+    def check_if_tips_match_compositional_table(self, data: pd.DataFrame, name: str) -> None:
+        tip_names = {tip.name for tip in self.tree.tips()}
+        positions = pd.Series(range(len(data.columns)), index=data.columns)
+        bad = [column not in tip_names for column in data.columns]
+        if any(bad):
+            raise TreeTipsMismatchError(name, positions[bad])
+
+    def check_if_edges_have_lengths(self, name: str) -> None:
+        # skbio counts a missing length as 0, which silently gives wrong tip-to-tip distances.
+        bad = [
+            edge
+            for edge in self.tree.traverse(include_self=False)
+            if edge.length is None or not np.isfinite(edge.length)
+        ]
+        if bad:
+            raise MissingEdgeLengthsError(name, self._edge_lengths(bad))
+
+    def check_if_edges_are_not_negative(self, name: str) -> None:
+        bad = [
+            edge
+            for edge in self.tree.traverse(include_self=False)
+            if edge.length is not None and edge.length < 0
+        ]
+        if bad:
+            raise NegativeEdgeLengthsError(name, self._edge_lengths(bad))
+
+    @staticmethod
+    def _edge_lengths(edges: Sequence[TreeNode]) -> pd.Series:
+        return pd.Series([edge.length for edge in edges], index=[edge.name for edge in edges])

@@ -58,7 +58,9 @@ class TreeSource(Source[TreeNode]):
     format: str = "newick"
 
     def read(self) -> TreeNode:
-        return TreeNode.read(self.path, format=self.format)
+        # convert_underscores=False: by default skbio reads "s__Prevotella_copri" as "s  Prevotella copri",
+        # which would no longer match the table columns.
+        return TreeNode.read(self.path, format=self.format, convert_underscores=False)
 
     def describe(self) -> SourceInfo:
         return SourceInfo(location=str(Path(self.path).resolve()))

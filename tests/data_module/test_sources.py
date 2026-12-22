@@ -27,3 +27,12 @@ def test_tree_source_reads_newick_with_tips_topology_and_branch_lengths():
     assert {tip.name for tip in tree.tips()} == {"335701", "198423", "3647536", "4388174", "190908"}
     assert tree.find("4388174").parent.name == "node9"
     assert tree.find("335701").length == pytest.approx(0.02127646342)
+
+
+def test_tree_source_keeps_underscores_in_names(tmp_path):
+    path = tmp_path / "tree.nwk"
+    path.write_text("(s__Prevotella_copri:1,s__Bacteroides_fragilis:2)root;")
+
+    tree = TreeSource(path).read()
+
+    assert {tip.name for tip in tree.tips()} == {"s__Prevotella_copri", "s__Bacteroides_fragilis"}
