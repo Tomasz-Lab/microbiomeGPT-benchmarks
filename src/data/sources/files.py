@@ -3,6 +3,7 @@ from pathlib import Path
 
 import biom
 import pandas as pd
+from skbio import TreeNode
 
 from data.sources.base import Source, SourceInfo
 
@@ -44,6 +45,20 @@ class BiomSource(Source[pd.DataFrame]):
         # dense=True: the sparse default turns zeros into NaN ~Fasamik39
         table = table.to_dataframe(dense=True).T
         return table
+
+    def describe(self) -> SourceInfo:
+        return SourceInfo(location=str(Path(self.path).resolve()))
+
+
+@dataclass(frozen=True)
+class TreeSource(Source[TreeNode]):
+    """Reads a Newick file into a raw TreeNode."""
+
+    path: str | Path
+    format: str = "newick"
+
+    def read(self) -> TreeNode:
+        return TreeNode.read(self.path, format=self.format)
 
     def describe(self) -> SourceInfo:
         return SourceInfo(location=str(Path(self.path).resolve()))
