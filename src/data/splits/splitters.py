@@ -116,19 +116,29 @@ class PredefinedSplitter(Splitter):
 
         split_ids = {*split.train, *split.val, *split.test}
         dataset_ids = set(metadata.index)
+        self._check_split_ids_in_dataset(split_ids, dataset_ids)
+        self._check_all_samples_assigned(split_ids, dataset_ids)
+        return split
+
+    def _check_split_ids_in_dataset(
+        self, split_ids: set[SampleId], dataset_ids: set[SampleId]
+    ) -> None:
         unknown = split_ids - dataset_ids
         if unknown:
             raise ValueError(
                 f"{len(unknown)} sample(s) of the split are not in the dataset, "
                 f"e.g. {sorted(unknown, key=str)[:5]}"
             )
+
+    def _check_all_samples_assigned(
+        self, split_ids: set[SampleId], dataset_ids: set[SampleId]
+    ) -> None:
         unassigned = dataset_ids - split_ids
         if unassigned:
             raise ValueError(
                 f"{len(unassigned)} sample(s) of the dataset are not in any part of the split, "
                 f"e.g. {sorted(unassigned, key=str)[:5]}"
             )
-        return split
 
     def _read_ids(self, source: Source[pd.DataFrame] | None) -> tuple[SampleId, ...]:
         if source is None:
