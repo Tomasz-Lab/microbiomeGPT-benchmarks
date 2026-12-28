@@ -4,6 +4,7 @@ import logging
 import os
 import warnings
 from pathlib import Path
+from unittest.mock import patch
 
 import pandas as pd
 import pytest
@@ -12,11 +13,22 @@ import yaml
 from hydra.core.hydra_config import HydraConfig
 from omegaconf import open_dict, read_write
 
+from mgptbench.models.contract import ContractError
 from mgptbench.models.layout import LayoutMismatchError
 from mgptbench.run_training import run_training
 from mgptbench.utils.data_state import file_sha256
 
 pytestmark = pytest.mark.integration
+
+
+def test_invalid_model_contract_fails_before_loading_data(cfg_train):
+    cfg_train.datamodule.modalities = []
+
+    with patch("mgptbench.run_training.load_dataset") as load_dataset:
+        with pytest.raises(ContractError, match="model needs at least 1 modalities, got 0"):
+            run_training(cfg_train)
+
+    load_dataset.assert_not_called()
 
 
 def test_train_saves_best_and_last_checkpoints(trained_run_dir):
