@@ -145,3 +145,33 @@ def cfg_infer(cfg_infer_global, tmp_path) -> DictConfig:
     yield cfg
 
     GlobalHydra.instance().clear()
+
+
+@pytest.fixture
+def cfg_classify(tiny_dataset, tmp_path) -> DictConfig:
+    """[purbancz] The real classification config on tiny data: 8 healthy, 8 RA, 2 CRC, 2 unlabelled."""
+    with initialize_config_dir(config_dir=CONFIG_PATH, version_base=VERSION_BASE):
+        cfg = compose(
+            config_name=CONFIG_NAME,
+            return_hydra_config=True,
+            overrides=["experiment=classification"],
+        )
+    metadata = pd.read_csv(tiny_dataset.dir / f"metadata_{tiny_dataset.name}.csv")
+    metadata["disease"] = ["healthy", "RA"] * 8 + ["CRC"] * 2 + [None] * 2
+    metadata.to_csv(tmp_path / "metadata.csv", index=False)
+
+    with open_dict(cfg):
+        cfg.hydra.runtime.output_dir = str(tmp_path)
+        HydraConfig().set_config(cfg)
+        del cfg.hydra
+
+        point_modataset_at(cfg, tiny_dataset)
+        cfg.modataset.metadata.path = str(tmp_path / "metadata.csv")
+        cfg.datamodule.splitter.val_size = 0.25
+        cfg.datamodule.splitter.test_size = 0.25
+        cfg.model.n_estimators = 5
+        cfg.model.n_jobs = 1
+
+    yield cfg
+
+    GlobalHydra.instance().clear()

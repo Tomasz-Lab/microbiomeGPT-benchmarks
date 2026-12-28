@@ -98,6 +98,7 @@ The default experiment is `nmf_pathways`. Available experiments are:
 |---|---|
 | `autoencoder_training` | Train an autoencoder, GUT-FORMer by default (PyTorch Lightning) |
 | `autoencoder_inference` | Run inference from an autoencoder checkpoint (PyTorch Lightning) |
+| `classification` | Train and evaluate a classifier, Random Forest by default |
 | `nmf_pathways` | Run NMF (pathways by default) |
 | `bicv_pathways` | Select an NMF rank using bi-cross-validation |
 
@@ -236,6 +237,39 @@ Inference outputs (`latent_{dataset}.csv`, `pred_taxonomy_{dataset}.csv`, and
 callback. Its `filenames` setting in `conf/trainer/inference.yaml` maps each model output to a
 file: modality outputs take the dataset's feature names as columns, and other outputs (the latent
 space) get `{column_prefix}{i}` columns (`z0`, `z1`, …).
+
+## 🌲 Classification
+
+Classifiers predict a label directly from the abundance tables, without a latent (ADR 0015). They are
+baselines for the representation models.
+
+```bash
+uv run python src/mgptbench/main.py \
+  experiment=classification \
+  task.target=disease \
+  'task.classes=[healthy,RA]' \
+  datamodule.splitter.test_size=0.2
+```
+
+| Override | Config default | Description |
+|---|---|---|
+| `model` | `random_forest` | Classifier; its settings are the arguments of the wrapped library's model |
+| `task.target` | `disease` | Metadata column to predict |
+| `task.classes` | `[healthy, RA]` | Classes to keep; `null` keeps all |
+| `task.seed` | `0` | Random seed of the model |
+| `datamodule.modalities` | `[taxonomy_metaphlan, pathways_humann]` | Dataset modalities used as input |
+| `datamodule.splitter.*` | 10% validation, no test set, stratified by the target | How samples are split |
+
+The default target and classes only fit the sample data. Samples without a label or of other classes
+are removed before the split.
+
+Outputs in the Hydra run directory:
+
+- `metrics.json` — AUROC, AUPRC and F1 on validation and test, averaged over classes (macro)
+- `predictions.csv` — true label and class probabilities per validation and test sample
+- `model/` — the fitted model; restore it with the `load` method of its class
+- `split.json` — sample IDs of each split part
+- `run.json` — resolved config, code version and data hashes
 
 ## 🧬 NMF
 

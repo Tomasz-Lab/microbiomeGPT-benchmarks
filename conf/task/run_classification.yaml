@@ -1,0 +1,10 @@
+_target_: mgptbench.run_classification.run_classification
+_partial_: true
+
+name: classification
+
+seed: 0
+verbose: true
+# TODO: Now placeholders that fit the sample data, until the task panel is defined (#155).
+target: disease
+classes: [healthy, RA]

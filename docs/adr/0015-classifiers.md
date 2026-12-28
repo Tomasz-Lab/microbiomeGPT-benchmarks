@@ -29,7 +29,7 @@ Experiments that measure the latent itself do not apply to classifiers.
 
 - The base class joins the modalities.
 
-- Each model is a thin wrapper around its library, with its own `conf/model/*.yaml`.
+- Whenever possible, a classifier is only a thin wrapper around an existing library, with its own `conf/model/*.yaml`.
 
 - `run_classification` trains and evaluates one classifier on one target, without a Lightning `Trainer`.
 It reuses `check_contract`, `load_dataset`, `MultiOmicsDataModule` (modality selection and split), `ModalityKind.to_array` and `data_state`.
@@ -54,3 +54,4 @@ The model is saved with its layout, classes and library version, in the library'
 - Regression is out of scope; if a task needs it, we add a separate `Regressor` next to `Classifier`, as scikit-learn, XGBoost and TabPFN do.
 - The same task can later take latents instead of abundances as input.
 - Random Forest may be saved with `joblib`, which is an exception to ADR 0001 (no pickled objects).
+- Because classifiers are just wrappers, any argument of the original library's model can be set in the config without changing the code.
