@@ -21,4 +21,5 @@ def load_dataset(dataset_spec: MultiOmicsDatasetSpec) -> MultiOmicsDataset:
         modalities=modalities,
         metadata=metadata,
         sources={**dataset_spec.modalities, "metadata": dataset_spec.metadata},
+        label_column=dataset_spec.label_column,
     )

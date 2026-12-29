@@ -11,9 +11,9 @@ from mgptbench.utils.hydra_utils import instantiate
 log = logging.getLogger(__name__)
 
 
-def _batch_size(batch: dict[str, Tensor]) -> int:
+def _batch_size(inputs: dict[str, Tensor]) -> int:
     # Every modality has one row per sample
-    return len(next(iter(batch.values())))
+    return len(next(iter(inputs.values())))
 
 
 def _stage_metrics(modalities: Iterable[str]) -> MetricCollection:
@@ -70,13 +70,14 @@ class AutoEncoderSystem(L.LightningModule):
         if self.loss_fn is None:
             raise ValueError("A loss function is required for training and validation.")
 
-        reconstructions = self(batch).reconstructions
-        loss = self.loss_fn(batch, reconstructions)
+        inputs = batch["inputs"]
+        reconstructions = self(inputs).reconstructions
+        loss = self.loss_fn(inputs, reconstructions)
 
         metrics = self.train_metrics if stage == "train" else self.val_metrics
-        metrics["loss"].update(loss.detach(), weight=_batch_size(batch))
+        metrics["loss"].update(loss.detach(), weight=_batch_size(inputs))
 
-        for modality, target in batch.items():
+        for modality, target in inputs.items():
             metrics[f"{modality}_mse"].update(reconstructions[modality], target)
 
         self.log_dict(
@@ -109,7 +110,7 @@ class AutoEncoderSystem(L.LightningModule):
         self._shared_step(batch, "val")
 
     def predict_step(self, batch, batch_idx):
-        output = self(batch)
+        output = self(batch["inputs"])
         return {**output.reconstructions, "latent": output.latent}
 
     def configure_optimizers(self):

@@ -16,7 +16,8 @@ class MultiOmicsDataModule(L.LightningDataModule):
 
     Args:
         dataset: The loaded dataset.
-        modalities: Names of the dataset modalities passed to the model; batches are keyed by them.
+        modalities: Names of the dataset modalities passed to the model; `batch["inputs"]` is keyed
+            by them. A dataset with labels also gives `batch["labels"]`.
         splitter: Assigns samples to train/val/test, from `dataset.metadata`.
     """
 

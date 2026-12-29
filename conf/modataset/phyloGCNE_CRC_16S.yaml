@@ -16,3 +16,5 @@ modalities:
 metadata:
   _target_: data.sources.files.TsvSource
   path: ${oc.env:DATASET_DIR,data}/PhyloGCNE/metadata.tsv
+
+label_column: group

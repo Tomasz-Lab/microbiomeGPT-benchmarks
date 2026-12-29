@@ -1,5 +1,5 @@
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cached_property
 
 import pandas as pd
@@ -64,11 +64,13 @@ class MultiOmicsDatasetSpec:
         modalities: Source of each modality, keyed by its name in the modality registry (`MODALITIES`),
             e.g. "taxonomy_metaphlan" -> CsvSource(...).
         metadata: Source of the per-sample metadata.
+        label_column: Metadata column with the class of each sample; None for a dataset without labels.
     """
 
     name: str
     modalities: Mapping[ModalityName, Source]
     metadata: Source
+    label_column: str | None = None
 
     def __post_init__(self) -> None:
         # Check names here, so an unknown name fails when the recipe is built, before any file is read.
@@ -86,17 +88,20 @@ class MultiOmicsDataset:
         metadata: Per-sample metadata indexed by `sample_id`.
         sources: Source each modality was read from, keyed by modality name, plus "metadata";
             empty for a dataset built in memory.
+        label_column: Metadata column with the class of each sample; None for a dataset without labels.
     """
 
     name: str
     modalities: Mapping[ModalityName, Modality]
     metadata: pd.DataFrame
     sources: Mapping[str, Source] = field(default_factory=dict)
+    label_column: str | None = None
 
     def __post_init__(self) -> None:
         ids_by_modality = self._per_sample_ids()
         self._check_samples_aligned(ids_by_modality)
         self._check_metadata_covers_samples(ids_by_modality)
+        self._check_label_column_exists()
 
     @cached_property
     def sample_ids(self) -> tuple[str, ...]:
@@ -108,6 +113,15 @@ class MultiOmicsDataset:
         for modality_ids in self._per_sample_ids().values():
             ids |= modality_ids
         return tuple(sorted(ids))
+
+    @property
+    def labels(self) -> pd.Series:
+        """Class of each sample, in the order of `sample_ids`."""
+        if self.label_column is None:
+            raise ValueError(f"Dataset '{self.name}' has no labels: its label_column is not set")
+        labels = self.metadata.loc[list(self.sample_ids), self.label_column]
+        self._check_no_missing_labels(labels)
+        return labels
 
     def layout(self) -> dict[str, dict]:
         """D: 0014 kind and layout of every modality: {name: {"kind": ..., "layout": {...}}}."""
@@ -125,9 +139,7 @@ class MultiOmicsDataset:
             name: modality.select_samples(ids) for name, modality in self.modalities.items()
         }
         metadata = self.metadata.loc[self.metadata.index.intersection(ids)]
-        return MultiOmicsDataset(
-            name=self.name, modalities=modalities, metadata=metadata, sources=self.sources
-        )
+        return replace(self, modalities=modalities, metadata=metadata)
 
     def select_modalities(self, names: Iterable[str]) -> "MultiOmicsDataset":
         modalities = {name: self.modalities[name] for name in names}
@@ -136,9 +148,7 @@ class MultiOmicsDataset:
             for name, info in self.sources.items()
             if name in modalities or name == "metadata"
         }
-        return MultiOmicsDataset(
-            name=self.name, modalities=modalities, metadata=self.metadata, sources=sources
-        )
+        return replace(self, modalities=modalities, sources=sources)
 
     def _per_sample_ids(self) -> dict[ModalityName, frozenset[str]]:
         ids_by_modality = {}
@@ -170,3 +180,18 @@ class MultiOmicsDataset:
 
         if missing:
             raise MetadataCoverageError(frozenset(missing))
+
+    def _check_label_column_exists(self) -> None:
+        if self.label_column is not None and self.label_column not in self.metadata.columns:
+            raise DatasetValidationError(
+                f"Label column '{self.label_column}' not found in metadata, "
+                f"available: {list(self.metadata.columns)}"
+            )
+
+    def _check_no_missing_labels(self, labels: pd.Series) -> None:
+        missing = labels.index[labels.isna()]
+        if len(missing) > 0:
+            raise DatasetValidationError(
+                f"{len(missing)} sample(s) have no label in '{self.label_column}': "
+                f"{_format_ids(missing)}"
+            )
