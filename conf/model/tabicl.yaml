@@ -1,6 +1,6 @@
 _target_: mgptbench.models.classifiers.TabICL
 checkpoint_version: tabicl-classifier-v2-20260212.ckpt
 n_estimators: 8
-# [purbancz] null, cpu, gpu; null picks a GPU if there is one
+# [purbancz] null, cpu, cuda; null picks a GPU if there is one
 device: null
 random_state: ${task.seed}
