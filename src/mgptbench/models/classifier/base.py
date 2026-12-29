@@ -17,6 +17,8 @@ class ClassifierOutput(RepresentationOutput):
 
 
 class ClassifierModel(MicrobiomeModel):
+    num_classes: int
+
     @abstractmethod
     def forward(self, inputs: dict[str, Tensor]) -> ClassifierOutput:
         """inputs: modality -> (batch_size, num_features)."""

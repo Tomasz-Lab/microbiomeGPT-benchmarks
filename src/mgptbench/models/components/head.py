@@ -34,6 +34,8 @@ class LinearHead(Head):
 class ClassificationHead(nn.Module, ABC):
     """Turns the vector of a sample into the logits of its class."""
 
+    num_classes: int
+
     @abstractmethod
     def forward(self, latent: Tensor) -> Tensor:
         """(batch_size, embedding_dim) to logits, before the sigmoid or softmax:

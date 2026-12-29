@@ -34,6 +34,7 @@ class EncoderClassifier(ClassifierModel):
         self.encoder = encoder if isinstance(encoder, Encoder) else encoder(layout)
         self.pooling = pooling
         self.head = head
+        self.num_classes = head.num_classes
 
     def forward(self, inputs: dict[str, Tensor]) -> ClassifierOutput:
         if set(inputs) != set(self.modalities):
