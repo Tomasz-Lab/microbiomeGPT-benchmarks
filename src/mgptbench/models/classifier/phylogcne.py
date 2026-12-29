@@ -15,7 +15,7 @@ from mgptbench.models.components import (
 )
 from mgptbench.models.contract import ModelContract
 
-TOKEN_DIM = 32
+INPUT_DIM = 32
 EMBEDDING_DIM = 100
 NUM_LAYERS = 4
 FEEDFORWARD_DIM = 200
@@ -35,10 +35,10 @@ class PhyloGCNE(EncoderClassifier):
     def __init__(self, layout: dict[str, dict]):
         super().__init__(
             layout=layout,
-            tokenizer=partial(PhyloGCNETokenizer, embedding_dim=TOKEN_DIM),
+            tokenizer=partial(PhyloGCNETokenizer, embedding_dim=INPUT_DIM),
             encoder=partial(
                 GCNEEncoder,
-                input_dim=TOKEN_DIM,
+                input_dim=INPUT_DIM,
                 embedding_dim=EMBEDDING_DIM,
                 num_layers=NUM_LAYERS,
                 feedforward_dim=FEEDFORWARD_DIM,
