@@ -253,7 +253,7 @@ uv run python src/mgptbench/main.py \
 
 | Override | Config default | Description |
 |---|---|---|
-| `model` | `random_forest` | Classifier (`random_forest`, `xgboost`, `tabpfn`, `catboost`); its settings are the arguments of the wrapped library's model |
+| `model` | `random_forest` | Classifier (`random_forest`, `xgboost`, `catboost`, `tabpfn`, `tabicl`); its settings are the arguments of the wrapped library's model |
 | `task.target` | `disease` | Metadata column to predict |
 | `task.classes` | `[healthy, RA]` | Classes to keep; `null` keeps all |
 | `task.seed` | `0` | Random seed of the model |
@@ -268,6 +268,8 @@ browser to log in to Prior Labs and accept the non-commercial licence. Without a
 weights there or set `TABPFN_TOKEN` to your
 [API key](https://platform.priorlabs.ai/account/api-keys). Or switch to v2 in
 `conf/model/tabpfn.yaml`, which needs no login, but has limits on data size.
+
+TabICL also downloads its weights on first use, without a login, to `HF_HUB_CACHE` if set in `.env`.
 
 Outputs in the Hydra run directory:
 

@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
+from huggingface_hub import try_to_load_from_cache
 from omegaconf import OmegaConf
 
 from data.modalities.base import Modality
@@ -44,10 +45,12 @@ def labels(dataset) -> np.ndarray:
     return dataset.metadata.loc[list(dataset.sample_ids), "disease"].to_numpy()
 
 
-@pytest.fixture(params=["random_forest", "xgboost", "tabpfn", "catboost"])
+@pytest.fixture(params=["random_forest", "xgboost", "tabpfn", "catboost", "tabicl"])
 def model_config(request) -> str:
     if request.param == "tabpfn" and not tabpfn_weights().exists():
         pytest.skip(f"TabPFN weights not found: {tabpfn_weights()}")
+    if request.param == "tabicl" and not tabicl_weights_cached():
+        pytest.skip("TabICL weights not found in the Hugging Face cache")
     return request.param
 
 
@@ -55,6 +58,11 @@ def tabpfn_weights() -> Path:
     from tabpfn.model_loading import get_cache_dir
 
     return get_cache_dir() / OmegaConf.load(Path(CONFIG_PATH) / "model" / "tabpfn.yaml").model_path
+
+
+def tabicl_weights_cached() -> bool:
+    filename = OmegaConf.load(Path(CONFIG_PATH) / "model" / "tabicl.yaml").checkpoint_version
+    return isinstance(try_to_load_from_cache("jingang/TabICL", filename), str)
 
 
 def build_model(
@@ -68,6 +76,8 @@ def build_model(
     )
     if model_config in ("tabpfn", "catboost"):
         params = {"n_estimators": 1, **params}
+    if model_config == "tabicl":
+        params = {"n_estimators": 2, "device": "cpu", **params}
     # [purbancz] _convert_ keeps the layout a plain dict, as in AutoEncoderSystem
     return instantiate(
         {

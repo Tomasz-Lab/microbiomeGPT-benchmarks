@@ -52,5 +52,5 @@ The model is saved with its layout, classes and library version, in the library'
 - The same split config gives the same split only on the same samples, so both families must run on the same labelled samples.
 - Regression is out of scope; if a task needs it, we add a separate `Regressor` next to `Classifier`, as scikit-learn, XGBoost and TabPFN do.
 - The same task can later take latents instead of abundances as input.
-- Random Forest and TabPFN may be saved with `joblib`, which is an exception to ADR 0001 (no pickled objects).
+- Random Forest, TabPFN and TabICL may be saved with `joblib` or `pickle`, which is an exception to ADR 0001 (no pickled objects).
 - Because classifiers are just wrappers, any argument of the original library's model can be set in the config without changing the code.
