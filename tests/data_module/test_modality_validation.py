@@ -2,19 +2,36 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
+from skbio import TreeNode
 
 from data.modalities.kinds import (
     CompositionalTable,
+    DuplicateColumnsError,
     DuplicateSampleIdsError,
+    DuplicateTipsError,
     InvalidColumnNamesError,
+    MissingEdgeLengthsError,
     MissingValuesError,
+    NegativeEdgeLengthsError,
     NegativeValuesError,
     NonNumericColumnsError,
+    PhylogeneticCompositionalTable,
+    PhylogeneticTable,
     RowsNotSumToTotalError,
+    TreeTipsMismatchError,
 )
 from data.modalities.registry import MODALITIES
 
 KIND = CompositionalTable(total=1.0)
+
+
+PHYLOGENETIC_KIND = PhylogeneticCompositionalTable(total=1.0)
+
+
+def with_tree(table: pd.DataFrame, newick: str) -> PhylogeneticTable:
+    # convert_underscores=False: by default skbio reads "species_a" as "species a".
+    tree = TreeNode.read([newick], format="newick", convert_underscores=False)
+    return PhylogeneticTable(table=table, tree=tree)
 
 
 def test_check_rows_sum_to_total_accepts_valid_data(compositional_table):
@@ -105,6 +122,15 @@ def test_check_unique_sample_ids_rejects_duplicates(compositional_table_duplicat
     assert list(exc_info.value.offenders) == [2, 2]
 
 
+def test_validate_rejects_duplicate_columns(compositional_table):
+    table = compositional_table.set_axis(["species_a", "species_a"], axis=1)
+
+    with pytest.raises(DuplicateColumnsError) as exc_info:
+        KIND.validate(table, "taxonomy")
+
+    assert exc_info.value.offenders.to_dict() == {"species_a": 2}
+
+
 def test_validate_accepts_valid_data_and_returns_it(compositional_table):
     kind = CompositionalTable(total=1.0, column_pattern=r"species_\w+")
 
@@ -130,3 +156,49 @@ def test_registry_spec_accepts_sample_data(modality, sample_file):
     data = pd.read_csv(Path(__file__).parents[1] / "data" / sample_file, index_col=0)
 
     MODALITIES.get(modality).validate(data)
+
+
+@pytest.mark.parametrize(
+    "newick",
+    [
+        "(species_a:1,species_b:2)root;",
+        "(species_b:2,species_a:1)root;",
+        "((species_a:1,species_c:0)x:1,species_b:2)root;",
+    ],
+    ids=["same_order", "other_order", "extra_tip"],
+)
+def test_phylogenetic_validate_accepts_tree_covering_all_columns(compositional_table, newick):
+    data = with_tree(compositional_table, newick)
+
+    assert PHYLOGENETIC_KIND.validate(data, "taxonomy") is data
+
+
+def test_phylogenetic_validate_runs_compositional_checks(compositional_table_wrong_sum):
+    data = with_tree(compositional_table_wrong_sum, "(species_a:1,species_b:2)root;")
+
+    with pytest.raises(RowsNotSumToTotalError):
+        PHYLOGENETIC_KIND.validate(data, "taxonomy")
+
+
+@pytest.mark.parametrize(
+    ("newick", "error", "offenders"),
+    [
+        # species_b is an internal node here, not a tip.
+        ("((species_a:1,x:1)species_b:1,y:1)root;", TreeTipsMismatchError, ["species_b"]),
+        (
+            "((species_a:1,species_a:1)x:1,species_b:1)root;",
+            DuplicateTipsError,
+            ["species_a"],
+        ),
+        ("((species_a:-1,y:1)x:-2,species_b:1)root;", NegativeEdgeLengthsError, ["species_a", "x"]),
+        ("((species_a,y:nan)x:1,species_b:1)root;", MissingEdgeLengthsError, ["species_a", "y"]),
+    ],
+    ids=["column_not_a_tip", "duplicate_tips", "negative_lengths", "missing_lengths"],
+)
+def test_phylogenetic_validate_rejects_invalid_tree(compositional_table, newick, error, offenders):
+    data = with_tree(compositional_table, newick)
+
+    with pytest.raises(error) as exc_info:
+        PHYLOGENETIC_KIND.validate(data, "taxonomy")
+
+    assert sorted(exc_info.value.offenders.index) == offenders

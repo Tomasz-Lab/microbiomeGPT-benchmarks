@@ -11,6 +11,7 @@ from mgptbench.models.components import (
     JointTransformerEncoder,
     LinearHead,
     MeanPooling,
+    MLPClassificationHead,
     PooledLinearLatent,
     Pooling,
     SharedTransformerDecoder,
@@ -287,3 +288,14 @@ def test_components_compose_into_an_autoencoder(layout, inputs):
     for modality, names in columns(layout).items():
         assert output.reconstructions[modality].shape == (BATCH_SIZE, len(names))
     assert output.latent.shape == (BATCH_SIZE, LATENT_SIZE)
+
+
+@pytest.mark.parametrize("batch_size", [1, BATCH_SIZE])
+@pytest.mark.parametrize("hidden_dims", [[], [4], [6, 4]])
+@pytest.mark.parametrize(("num_classes", "logits_per_sample"), [(2, ()), (3, (3,))])
+def test_classification_head_shape(batch_size, hidden_dims, num_classes, logits_per_sample):
+    head = MLPClassificationHead(EMBEDDING_DIM, hidden_dims, num_classes, dropout=0.1)
+
+    logits = head(torch.rand(batch_size, EMBEDDING_DIM))
+
+    assert logits.shape == (batch_size, *logits_per_sample)

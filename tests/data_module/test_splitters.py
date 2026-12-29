@@ -1,7 +1,8 @@
 import pandas as pd
 import pytest
 
-from data.splits import HoldoutCohortSplitter, RandomSplitter, Split
+from data.sources.files import CsvSource, TsvSource
+from data.splits import HoldoutCohortSplitter, PredefinedSplitter, RandomSplitter, Split
 
 # (val_size, test_size, expected sizes of train/val/test) for 40 samples
 SIZE_CASES = [
@@ -100,3 +101,86 @@ def test_split_rejects_duplicated_sample_ids_in_metadata(metadata):
 
     with pytest.raises(ValueError):
         RandomSplitter(val_size=0.25).split(duplicated)
+
+
+@pytest.fixture
+def ids_source(tmp_path):
+    """Write sample ids to a CSV file, next to a column the splitter should ignore."""
+
+    def make(name: str, ids: list[str]) -> CsvSource:
+        path = tmp_path / f"{name}.csv"
+        pd.DataFrame({"sample_id": ids, "value": 0.5}).to_csv(path, index=False)
+        return CsvSource(path)
+
+    return make
+
+
+def test_predefined_split_reads_all_parts(metadata, ids_source):
+    ids = list(metadata.index)
+
+    split = PredefinedSplitter(
+        train=ids_source("train", ids[:20]),
+        val=ids_source("val", ids[20:30]),
+        test=ids_source("test", ids[30:]),
+        id_column="sample_id",
+    ).split(metadata)
+
+    assert split == Split(train=tuple(ids[:20]), val=tuple(ids[20:30]), test=tuple(ids[30:]))
+
+
+def test_predefined_split_leaves_part_without_source_empty(metadata, ids_source):
+    ids = list(metadata.index)
+
+    split = PredefinedSplitter(
+        train=ids_source("train", ids[:30]),
+        test=ids_source("test", ids[30:]),
+        id_column="sample_id",
+    ).split(metadata)
+
+    assert split == Split(train=tuple(ids[:30]), val=(), test=tuple(ids[30:]))
+
+
+def test_predefined_split_reads_ids_from_given_column_of_another_format(metadata, tmp_path):
+    path = tmp_path / "train.tsv"
+    pd.DataFrame({"value": 0.5, "SampleID": metadata.index}).to_csv(path, sep="\t", index=False)
+
+    split = PredefinedSplitter(train=TsvSource(path), id_column="SampleID").split(metadata)
+
+    assert split.train == tuple(metadata.index)
+
+
+def test_predefined_split_rejects_ids_not_in_dataset(metadata, ids_source):
+    splitter = PredefinedSplitter(
+        train=ids_source("train", [*metadata.index, "unknown"]), id_column="sample_id"
+    )
+
+    with pytest.raises(ValueError, match="not in the dataset.*unknown"):
+        splitter.split(metadata)
+
+
+def test_predefined_split_rejects_dataset_samples_not_in_any_part(metadata, ids_source):
+    splitter = PredefinedSplitter(
+        train=ids_source("train", list(metadata.index[:-1])), id_column="sample_id"
+    )
+
+    with pytest.raises(ValueError, match="not in any part of the split.*s39"):
+        splitter.split(metadata)
+
+
+def test_predefined_split_rejects_sample_in_two_parts(metadata, ids_source):
+    ids = list(metadata.index)
+    splitter = PredefinedSplitter(
+        train=ids_source("train", ids), test=ids_source("test", ids[:1]), id_column="sample_id"
+    )
+
+    with pytest.raises(ValueError, match="overlap"):
+        splitter.split(metadata)
+
+
+def test_predefined_split_rejects_source_without_id_column(metadata, ids_source):
+    splitter = PredefinedSplitter(
+        train=ids_source("train", list(metadata.index)), id_column="SampleID"
+    )
+
+    with pytest.raises(ValueError, match="'SampleID'.*train.csv.*sample_id"):
+        splitter.split(metadata)

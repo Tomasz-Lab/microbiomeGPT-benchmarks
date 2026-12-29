@@ -1,8 +1,11 @@
+from dataclasses import replace
+
+import pytest
 from pandas.testing import assert_frame_equal
 
 from data.load import load_dataset
 from data.modalities.registry import MODALITIES
-from data.modataset.base import MultiOmicsDataset
+from data.modataset.base import DatasetValidationError, MultiOmicsDataset
 
 
 def test_load_dataset_builds_dataset_from_recipe(recipe, tables):
@@ -55,3 +58,32 @@ def test_select_modalities_keeps_only_named_modalities(dataset, tables):
 
     # The original dataset still has every modality
     assert set(dataset.modalities) == {"taxonomy", "pathways"}
+
+
+def test_labels_follow_the_sample_order_and_survive_selection(recipe):
+    dataset = load_dataset(replace(recipe, label_column="condition"))
+
+    assert dataset.labels.to_dict() == {"s1": "control", "s2": "IBD", "s3": "control"}
+    selected = dataset.select_samples(["s3", "s2"]).select_modalities(["taxonomy"])
+    assert tuple(selected.labels.index) == selected.sample_ids == ("s2", "s3")
+    assert selected.labels.tolist() == ["IBD", "control"]
+
+
+def test_dataset_without_labels_loads_but_has_no_labels_to_give(recipe):
+    dataset = load_dataset(recipe)
+
+    with pytest.raises(ValueError, match="has no labels"):
+        _ = dataset.labels
+
+
+def test_unknown_label_column_is_reported_on_load(recipe):
+    with pytest.raises(DatasetValidationError, match="'disease' not found.*condition"):
+        load_dataset(replace(recipe, label_column="disease"))
+
+
+def test_missing_labels_are_reported(dataset):
+    metadata = dataset.metadata.assign(condition=["control", None, "IBD"])
+    dataset = replace(dataset, metadata=metadata, label_column="condition")
+
+    with pytest.raises(DatasetValidationError, match="1 sample.*s2"):
+        _ = dataset.labels

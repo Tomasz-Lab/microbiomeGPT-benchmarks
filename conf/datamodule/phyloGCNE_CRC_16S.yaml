@@ -1,0 +1,21 @@
+_target_: mgptbench.datamodules.MultiOmicsDataModule
+_partial_: true # the loaded dataset is passed in by the task
+
+modalities:
+  - taxonomy_phylogenetic
+batch_size: 16
+
+# Split 1 of 5 published with PhyloGCNE. Validation is the authors' 10% of train_1
+# (stratified by group, seed 42), saved to files.
+splitter:
+  _target_: data.splits.PredefinedSplitter
+  id_column: sample_id
+  train:
+    _target_: data.sources.files.TsvSource
+    path: ${oc.env:DATASET_DIR,data}/PhyloGCNE/split_1_train.tsv
+  val:
+    _target_: data.sources.files.TsvSource
+    path: ${oc.env:DATASET_DIR,data}/PhyloGCNE/split_1_val.tsv
+  test:
+    _target_: data.sources.files.BiomSource
+    path: ${oc.env:DATASET_DIR,data}/PhyloGCNE/test_1.biom

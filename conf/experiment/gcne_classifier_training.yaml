@@ -1,0 +1,14 @@
+# @package _global_
+# Same data and training as phylogcne_training, but every part of the model can be changed.
+
+defaults:
+  - phylogcne_training
+  - override /model: gcne_classifier
+  - _self_
+
+experiment:
+  name: gcne_classifier_training
+
+run:
+  model_name: gcne_classifier
+  purpose: test-run

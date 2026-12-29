@@ -1,0 +1,59 @@
+# @package _global_
+# The original PhyloGCNE, trained as in the publication on its CRC 16S data.
+
+defaults:
+  # data: which files, then which modality and split
+  - /modataset: phyloGCNE_CRC_16S
+  - /datamodule: phyloGCNE_CRC_16S
+  # model
+  - /model: phylogcne
+  # kind of learning
+  - /system: classifier
+  # shared by all trainings
+  - /trainer: default
+  - /callbacks: default
+  - /task: run_model_training
+  # every multirun job in its own process, so each gets its own W&B run (ADR 0005)
+  - override /hydra/launcher: submitit_local
+  - _self_
+
+experiment:
+  name: phylogcne_training
+
+# How to train: values from the publication's code (run_GCN.sh and GCN_model.py)
+task:
+  seed: 42
+
+datamodule:
+  batch_size: 32
+
+system:
+  optimizer:
+    lr: 0.001
+    weight_decay: 0.00001
+
+trainer:
+  max_epochs: 100
+  gradient_clip_val: 1.0
+
+callbacks:
+  early_stopping:
+    _target_: lightning.pytorch.callbacks.EarlyStopping
+    monitor: val_loss
+    mode: min
+    patience: 5
+
+# D: 0003 the one place that describes the run; loggers only read from it
+run:
+  name: "${run.model_name}__${modataset.name}__${now:%Y-%m-%d}_${now:%H-%M-%S}"
+  model_name: phylogcne
+  model_version: v1-0-0
+  dataset_name: ${modataset.name}
+  purpose: baseline # debug / test-run / baseline / production
+  job_type: train
+  group: null
+  notes: null
+
+hydra:
+  launcher:
+    timeout_min: 1440
