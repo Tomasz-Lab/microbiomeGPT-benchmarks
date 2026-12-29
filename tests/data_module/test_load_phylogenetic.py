@@ -42,7 +42,8 @@ def test_load_dataset_loads_table_and_tree(make_recipe):
     assert modality.layout() == {"columns": ["11", "22"]}
     assert modality.data.tree.find("11").length == 2
     array = modality.spec.kind.to_array(modality.data, ["s2", "s1"])
-    np.testing.assert_allclose(array, [[1.0, 0.0], [0.4, 0.6]])
+    # One column per tree node, in preorder: root, 22, 11
+    np.testing.assert_allclose(array, [[1.0, 0.0, 1.0], [1.0, 0.6, 0.4]])
 
 
 def test_datasets_with_the_same_modality_can_have_different_trees(make_recipe):

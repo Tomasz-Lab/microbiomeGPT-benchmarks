@@ -295,7 +295,10 @@ class PhylogeneticCompositionalTable(CompositionalTable):
         return replace(data, table=super().select_samples(data.table, ids))
 
     def to_array(self, data: PhylogeneticTable, ids: Sequence[str]) -> np.ndarray:
-        return super().to_array(data.table, ids)
+        tree_connection_map = self._build_tree_connection_map(data.table, data.tree)
+        species_abundance = super().to_array(data.table, ids)
+        tree_abundance: np.ndarray = species_abundance @ tree_connection_map.T
+        return tree_abundance.astype(np.float32)
 
     def layout(self, data: PhylogeneticTable) -> dict:
         return super().layout(data.table)
@@ -335,6 +338,17 @@ class PhylogeneticCompositionalTable(CompositionalTable):
         ]
         if bad:
             raise NegativeEdgeLengthsError(name, self._edge_lengths(bad))
+
+    @staticmethod
+    def _build_tree_connection_map(table: pd.DataFrame, tree: TreeNode) -> np.ndarray:
+        node_to_idx = {node.name: i for i, node in enumerate(tree.preorder())}
+        result = np.zeros((len(node_to_idx), table.shape[1]))
+        for species_idx, species_name in enumerate(table.columns):
+            node = tree.find(species_name)
+            while node is not None:
+                result[node_to_idx[node.name], species_idx] = 1
+                node = node.parent
+        return result
 
     @staticmethod
     def _edge_lengths(edges: Sequence[TreeNode]) -> pd.Series:
