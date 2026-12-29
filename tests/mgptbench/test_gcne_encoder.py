@@ -23,6 +23,7 @@ def test_node_collects_normalised_messages_from_itself_and_its_children():
         msg_where=torch.tensor([0, 1, 2, 0, 0]),
         msg_norm=torch.tensor([[0.5], [1.0], [1.0], [0.25], [0.25]]),
         edge_weight=torch.tensor([[0.0], [0.0], [0.0], [0.8], [0.4]]),
+        input_dim=2,
         embedding_dim=2,
         dropout=0.0,
     )
@@ -39,7 +40,9 @@ def test_node_collects_normalised_messages_from_itself_and_its_children():
 
 
 def test_every_node_sends_a_message_to_itself_and_to_its_parent():
-    encoder = GCNEEncoder(LAYOUT, embedding_dim=4, num_layers=1, feedforward_dim=8, dropout=0.0)
+    encoder = GCNEEncoder(
+        LAYOUT, input_dim=4, embedding_dim=4, num_layers=1, feedforward_dim=8, dropout=0.0
+    )
     block = encoder.layers[0]
 
     messages = list(zip(block.msg_who.tolist(), block.msg_where.tolist(), strict=True))
@@ -58,7 +61,12 @@ def test_information_moves_one_level_up_the_tree_per_layer():
     def changed_nodes(num_layers: int) -> list[int]:
         torch.manual_seed(0)
         encoder = GCNEEncoder(
-            LAYOUT, embedding_dim=4, num_layers=num_layers, feedforward_dim=8, dropout=0.0
+            LAYOUT,
+            input_dim=4,
+            embedding_dim=4,
+            num_layers=num_layers,
+            feedforward_dim=8,
+            dropout=0.0,
         ).eval()
         before = encoder({"taxonomy_phylogenetic": tokens})
         after = encoder({"taxonomy_phylogenetic": changed})
@@ -68,3 +76,11 @@ def test_information_moves_one_level_up_the_tree_per_layer():
 
     assert changed_nodes(num_layers=1) == [1, 2]  # A and its parent AB
     assert changed_nodes(num_layers=2) == [0, 1, 2]  # also the root
+
+
+def test_first_layer_changes_the_token_size():
+    encoder = GCNEEncoder(
+        LAYOUT, input_dim=3, embedding_dim=4, num_layers=2, feedforward_dim=8, dropout=0.0
+    )
+
+    assert encoder({"taxonomy_phylogenetic": torch.rand(2, 5, 3)}).shape == (2, 5, 4)

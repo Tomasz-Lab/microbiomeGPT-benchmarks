@@ -44,6 +44,7 @@ class GCNEEncoder(Encoder):
     def __init__(
         self,
         layout: dict[str, dict],
+        input_dim: int,
         embedding_dim: int,
         num_layers: int,
         feedforward_dim: int,
@@ -62,8 +63,9 @@ class GCNEEncoder(Encoder):
         messages = self._define_msg_direction_flow(tree)
 
         layers: list[nn.Module] = []
-        for _ in range(num_layers):
-            layers.append(GCNEBlock(*messages, embedding_dim=embedding_dim, dropout=dropout))
+        for i in range(num_layers):
+            block_input_dim = input_dim if i == 0 else embedding_dim
+            layers.append(GCNEBlock(*messages, block_input_dim, embedding_dim, dropout))
             layers.append(GCNEFFN(embedding_dim, feedforward_dim, dropout))
         self.layers = nn.Sequential(*layers)
 

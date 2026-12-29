@@ -16,6 +16,7 @@ class GCNEBlock(nn.Module):
         msg_where: Tensor,
         msg_norm: Tensor,
         edge_weight: Tensor,
+        input_dim: int,
         embedding_dim: int,
         dropout: float,
     ):
@@ -27,19 +28,24 @@ class GCNEBlock(nn.Module):
         self.register_buffer("edge_weight", edge_weight, persistent=False)
         self.embedding_dim = embedding_dim
 
-        self.lin_msg = nn.Linear(embedding_dim, embedding_dim, bias=False)
+        self.lin_msg = nn.Linear(input_dim, embedding_dim, bias=False)
         self.lin_edge = nn.Linear(1, embedding_dim, bias=False)
         self.node_bias = nn.Parameter(torch.zeros(embedding_dim))
         self.batch_norm = nn.BatchNorm1d(embedding_dim)
         self.relu = nn.ReLU()
         self.dropout = nn.Dropout(dropout)
+        # The residual is added to the output, so it needs the same size
+        self.lin_residual = (
+            nn.Identity() if input_dim == embedding_dim else nn.Linear(input_dim, embedding_dim)
+        )
         self.reset_parameters()
 
     def reset_parameters(self) -> None:
         xavier_init_(self.lin_msg, self.lin_edge)
 
     def _msg_pass(self, x: Tensor) -> Tensor:
-        new_x = torch.zeros_like(x)
+        n_samples, n_nodes, _ = x.shape
+        new_x = x.new_zeros(n_samples, n_nodes, self.embedding_dim)
 
         msg_value = self.lin_msg(x[:, self.msg_who, :])
         edge_value = self.lin_edge(self.edge_weight)
@@ -60,7 +66,8 @@ class GCNEBlock(nn.Module):
         x = self.relu(x)
         x = self.dropout(x)
 
-        return x + x_init_state
+        x = x + self.lin_residual(x_init_state)
+        return x
 
 
 class GCNEFFN(nn.Module):

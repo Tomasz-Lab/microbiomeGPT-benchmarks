@@ -35,7 +35,9 @@ def make_classifier(encoder) -> EncoderClassifier:
 @pytest.mark.parametrize(
     "encoder",
     [
-        partial(GCNEEncoder, embedding_dim=8, num_layers=2, feedforward_dim=16, dropout=0.0),
+        partial(
+            GCNEEncoder, input_dim=8, embedding_dim=8, num_layers=2, feedforward_dim=16, dropout=0.0
+        ),
         JointTransformerEncoder(embedding_dim=8, stacks=[STACK]),
     ],
     ids=["built from the layout", "ready"],
