@@ -66,9 +66,7 @@ def build_model(
             "model": OmegaConf.load(Path(CONFIG_PATH) / "model" / f"{model_config}.yaml"),
         }
     )
-    if model_config == "tabpfn":
-        params = {"n_estimators": 1, **params}
-    if model_config == "catboost":
+    if model_config in ("tabpfn", "catboost"):
         params = {"n_estimators": 1, **params}
     # [purbancz] _convert_ keeps the layout a plain dict, as in AutoEncoderSystem
     return instantiate(
