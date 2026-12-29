@@ -301,7 +301,10 @@ class PhylogeneticCompositionalTable(CompositionalTable):
         return tree_abundance.astype(np.float32)
 
     def layout(self, data: PhylogeneticTable) -> dict:
-        return super().layout(data.table)
+        return {
+            "columns": [node.name for node in data.tree.preorder()],
+            "tree": str(data.tree).strip(),
+        }
 
     def check_if_not_duplicate_tips(self, tree: TreeNode, name: str) -> None:
         # dropna=False: unnamed tips (None) count as duplicates of each other.

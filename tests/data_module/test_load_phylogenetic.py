@@ -39,10 +39,13 @@ def test_load_dataset_loads_table_and_tree(make_recipe):
     modality = dataset[NAME]
 
     assert dataset.sample_ids == ("s1", "s2")
-    assert modality.layout() == {"columns": ["11", "22"]}
+    assert modality.layout() == {
+        "columns": ["root", "22", "11"],
+        "tree": "(22:1.0,11:2.0)root;",
+    }
     assert modality.data.tree.find("11").length == 2
     array = modality.spec.kind.to_array(modality.data, ["s2", "s1"])
-    # One column per tree node, in preorder: root, 22, 11
+    # One column per tree node, in the order of layout["columns"]
     np.testing.assert_allclose(array, [[1.0, 0.0, 1.0], [1.0, 0.6, 0.4]])
 
 
