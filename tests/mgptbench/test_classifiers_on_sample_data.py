@@ -44,7 +44,7 @@ def labels(dataset) -> np.ndarray:
     return dataset.metadata.loc[list(dataset.sample_ids), "disease"].to_numpy()
 
 
-@pytest.fixture(params=["random_forest", "xgboost", "tabpfn"])
+@pytest.fixture(params=["random_forest", "xgboost", "tabpfn", "catboost"])
 def model_config(request) -> str:
     if request.param == "tabpfn" and not tabpfn_weights().exists():
         pytest.skip(f"TabPFN weights not found: {tabpfn_weights()}")
@@ -67,6 +67,8 @@ def build_model(
         }
     )
     if model_config == "tabpfn":
+        params = {"n_estimators": 1, **params}
+    if model_config == "catboost":
         params = {"n_estimators": 1, **params}
     # [purbancz] _convert_ keeps the layout a plain dict, as in AutoEncoderSystem
     return instantiate(
