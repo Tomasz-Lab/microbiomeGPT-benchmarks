@@ -23,12 +23,14 @@ class SklearnCompatible(Protocol):
 
 
 class SklearnClassifier(Classifier):
-    """Any scikit-learn compatible classifier on the modalities joined into one table.
+    """Adapter: lets our pipeline use a ready scikit-learn compatible classifier (`estimator`).
 
-    A new model is a new config, not a new class.
+    It learns and predicts nothing itself. The pipeline gives a dict of tensors, the estimator wants
+    one matrix, so `fit` and `predict_proba` convert the data and call the same method of the
+    estimator. A new model is a new config, not a new class.
     """
 
-    # Holds for every estimator: `_join` puts tables side by side into one matrix
+    # Holds for every estimator: `_to_matrix` puts tables side by side into one matrix
     contract = ModelContract(accepts=(CompositionalTable,))
 
     def __init__(
@@ -39,8 +41,8 @@ class SklearnClassifier(Classifier):
         self.classes = tuple(classes)
 
     def fit(self, inputs: dict[str, Tensor], labels: Tensor) -> None:
-        """Called by `FittedClassifierSystem`, as `forward` is by `GradientClassifierSystem`."""
-        self.estimator.fit(self._join(inputs), labels.cpu().numpy())
+        """Fit the estimator; called once, by `FittedClassifierSystem`."""
+        self.estimator.fit(self._to_matrix(inputs), labels.cpu().numpy())
         # Columns of predict_proba follow classes_, so a class absent from training would shift them
         fitted = [self.classes[label] for label in self.estimator.classes_]
         if fitted != list(self.classes):
@@ -49,11 +51,12 @@ class SklearnClassifier(Classifier):
             )
 
     def predict_proba(self, inputs: dict[str, Tensor]) -> Tensor:
-        probabilities = self.estimator.predict_proba(self._join(inputs))
+        probabilities = self.estimator.predict_proba(self._to_matrix(inputs))
         device = next(iter(inputs.values())).device
         return torch.as_tensor(probabilities, dtype=torch.float32, device=device)
 
-    def _join(self, inputs: dict[str, Tensor]) -> np.ndarray:
+    def _to_matrix(self, inputs: dict[str, Tensor]) -> np.ndarray:
+        """Modalities side by side, always in the order of the layout: (n_samples, n_features)."""
         if set(inputs) != set(self.modalities):
             raise ValueError(
                 f"Expected inputs for modalities {sorted(self.modalities)}, got {sorted(inputs)}."
