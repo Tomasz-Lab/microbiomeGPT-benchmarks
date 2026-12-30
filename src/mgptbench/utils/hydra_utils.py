@@ -51,9 +51,5 @@ def load_from_checkpoint(
     The class rebuilds itself from the hyperparameters stored in the checkpoint, so only
     `_target_` is read from the config.
     """
-    system_class: Any = hydra.utils.get_class(config["_target_"])
-    # Only systems that store a pickled estimator are loaded without weights_only
-    weights_only = False if system_class.pickled_state else None
-    return system_class.load_from_checkpoint(
-        checkpoint_path, map_location=map_location, weights_only=weights_only
-    )
+    restore = hydra.utils.get_method(f"{config['_target_']}.load_from_checkpoint")
+    return restore(checkpoint_path, map_location=map_location)
