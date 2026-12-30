@@ -44,9 +44,17 @@ def labels(dataset) -> np.ndarray:
     return dataset.metadata.loc[list(dataset.sample_ids), "disease"].to_numpy()
 
 
-@pytest.fixture(params=["random_forest", "xgboost"])
+@pytest.fixture(params=["random_forest", "xgboost", "tabpfn"])
 def model_config(request) -> str:
+    if request.param == "tabpfn" and not tabpfn_weights().exists():
+        pytest.skip(f"TabPFN weights not found: {tabpfn_weights()}")
     return request.param
+
+
+def tabpfn_weights() -> Path:
+    from tabpfn.model_loading import get_cache_dir
+
+    return get_cache_dir() / OmegaConf.load(Path(CONFIG_PATH) / "model" / "tabpfn.yaml").model_path
 
 
 def build_model(
@@ -58,6 +66,8 @@ def build_model(
             "model": OmegaConf.load(Path(CONFIG_PATH) / "model" / f"{model_config}.yaml"),
         }
     )
+    if model_config == "tabpfn":
+        params = {"n_estimators": 1, **params}
     # [purbancz] _convert_ keeps the layout a plain dict, as in AutoEncoderSystem
     return instantiate(
         {

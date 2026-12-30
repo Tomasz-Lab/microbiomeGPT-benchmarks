@@ -15,7 +15,6 @@ We need them as baselines, because #154 asks whether pretrained models beat them
 - Representation models (`MicrobiomeModel`, ADR 0006) map a profile to a latent.
 Classifiers (`Classifier`, `mgptbench.models.classifiers`) map a profile directly to class probabilities.
 A representation model with a classification head stays in the first family, because it still has a latent.
-Using a classifier's internal embeddings (e.g. TabPFN's) as a latent would require a separate decision.
 
 - The two families meet on a downstream task: the same target, samples, split and metrics.
 Experiments that measure the latent itself do not apply to classifiers.
@@ -53,5 +52,5 @@ The model is saved with its layout, classes and library version, in the library'
 - The same split config gives the same split only on the same samples, so both families must run on the same labelled samples.
 - Regression is out of scope; if a task needs it, we add a separate `Regressor` next to `Classifier`, as scikit-learn, XGBoost and TabPFN do.
 - The same task can later take latents instead of abundances as input.
-- Random Forest may be saved with `joblib`, which is an exception to ADR 0001 (no pickled objects).
+- Random Forest and TabPFN may be saved with `joblib`, which is an exception to ADR 0001 (no pickled objects).
 - Because classifiers are just wrappers, any argument of the original library's model can be set in the config without changing the code.
