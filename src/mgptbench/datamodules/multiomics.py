@@ -63,6 +63,7 @@ class MultiOmicsDataModule(L.LightningDataModule):
 
     def setup(self, stage: str | None = None):
         if stage in ("fit", "validate", None):
+            self._check_train_has_every_class()
             self.train_dataset = self._tensors(self.split.train)
             self.val_dataset = self._tensors(self.split.val)
             if self.split.test:
@@ -71,6 +72,14 @@ class MultiOmicsDataModule(L.LightningDataModule):
 
         if stage in ("predict", None):
             self.predict_dataset = ModalityTensorDataset(self.dataset)
+
+    def _check_train_has_every_class(self) -> None:
+        if self.labels is not None:
+            absent = set(self.labels) - set(self.labels.loc[list(self.split.train)])
+            if absent:
+                raise ValueError(
+                    f"No training samples with label {sorted(absent)} (position in classes)."
+                )
 
     def _tensors(self, ids: Sequence[SampleId]) -> ModalityTensorDataset:
         return ModalityTensorDataset(self.dataset.select_samples(ids), self.labels)

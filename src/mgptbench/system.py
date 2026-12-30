@@ -1,6 +1,6 @@
 import logging
 from collections.abc import Iterable
-from typing import ClassVar
+from typing import Any, ClassVar
 
 import lightning.pytorch as L
 import torch
@@ -64,6 +64,9 @@ class MicrobiomeSystem(L.LightningModule):
     """
 
     model_class: ClassVar[type[MicrobiomeModel]]
+    """The models this system can train; it relies on their methods. Any other model is rejected."""
+
+    model: Any
     pickled_state: ClassVar[bool] = False
     """Whether the checkpoint holds a pickled object; if so, load it only from a trusted run."""
 
@@ -140,7 +143,8 @@ class MicrobiomeSystem(L.LightningModule):
 class AutoEncoderSystem(MicrobiomeSystem):
     """Training, validation and prediction steps for an autoencoder over any set of modalities."""
 
-    model_class = AutoEncoder
+    model_class = AutoEncoder  # encode, decode
+    model: AutoEncoder
 
     def __init__(
         self,
@@ -183,7 +187,8 @@ class ClassifierSystem(MicrobiomeSystem):
     Needs a datamodule with a target. A subclass adds the way of learning.
     """
 
-    model_class = Classifier
+    model_class = Classifier  # predict_proba
+    model: Classifier
 
     def __init__(
         self,
@@ -216,7 +221,8 @@ class ClassifierSystem(MicrobiomeSystem):
 class GradientClassifierSystem(ClassifierSystem):
     """Trains a network: a loss on the logits and an optimizer step per batch."""
 
-    model_class = NeuralClassifier
+    model_class = NeuralClassifier  # forward, which gives logits
+    model: NeuralClassifier
 
     def training_step(self, batch, batch_idx):
         if self.loss_fn is None:
@@ -227,39 +233,40 @@ class GradientClassifierSystem(ClassifierSystem):
 
 
 class FittedClassifierSystem(ClassifierSystem):
-    """Trains a model that learns in one `fit` on the whole training set, e.g. a random forest.
+    """Trains a model with one `fit` on the whole training set, e.g. a random forest."""
 
-    Training steps only collect the batches; the last one calls `fit`, so validation, metrics,
-    checkpoints and loggers work as for a network.
-    """
-
-    model_class = SklearnClassifier
+    model_class = SklearnClassifier  # fit
+    model: SklearnClassifier
     pickled_state = True
 
     def on_train_start(self):
         super().on_train_start()
-        if self.trainer.max_epochs != 1 or self.trainer.world_size != 1:
-            raise ValueError(
-                "A model fitted once needs trainer.max_epochs=1 and trainer.devices=1."
-            )
+        self._check_one_epoch_on_one_device()
         self._batches: list[dict] = []
-
-    def configure_optimizers(self):
-        # Lightning then counts steps with a mock optimizer, which ModelCheckpoint relies on
-        return None
 
     def training_step(self, batch, batch_idx):
         self._batches.append(batch)
         if self.trainer.is_last_batch:
-            inputs = {
-                modality: torch.cat([b["inputs"][modality] for b in self._batches])
-                for modality in self.model.modalities
-            }
-            self.model.fit(inputs, torch.cat([b["labels"] for b in self._batches]))
-            self._batches = []
+            self.model.fit(*self._whole_training_set())
+
+    def configure_optimizers(self):
+        return None
 
     def on_save_checkpoint(self, checkpoint):
         checkpoint["estimator"] = self.model.estimator
 
     def on_load_checkpoint(self, checkpoint):
         self.model.estimator = checkpoint["estimator"]
+
+    def _whole_training_set(self) -> tuple[dict[str, Tensor], Tensor]:
+        inputs = {
+            modality: torch.cat([batch["inputs"][modality] for batch in self._batches])
+            for modality in self.model.modalities
+        }
+        return inputs, torch.cat([batch["labels"] for batch in self._batches])
+
+    def _check_one_epoch_on_one_device(self) -> None:
+        if self.trainer.max_epochs != 1 or self.trainer.world_size != 1:
+            raise ValueError(
+                "A model fitted once needs trainer.max_epochs=1 and trainer.devices=1."
+            )
