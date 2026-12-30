@@ -36,7 +36,7 @@ ADR 0006 defines a model as a network that returns a latent. A random forest is 
 | Today | Here | Why |
 |---|---|---|
 | `MicrobiomeModel` is an `nn.Module` with `forward` | only `contract`, `layout`, `modalities` | a random forest is a model too; `NMF` already has a `contract` but cannot be a `MicrobiomeModel` |
-| every model returns a `latent` | only models that learn a representation | a random forest has none, and a made-up one would be misleading |
+| every model returns a `RepresentationOutput` with a `latent` | each task defines its own output; `RepresentationOutput` is removed and `latent` is a field of `AutoEncoderOutput` | outputs of different tasks have nothing in common; a random forest has no latent, and a made-up one would be misleading |
 | `modalities` belong to the autoencoder | derived from `layout` in `MicrobiomeModel` | every model has input modalities, even if only one |
 | `Classifier` in #206 has `fit`, `save`, `load` | `Classifier` has `classes` and `predict_proba` | networks do not learn or save this way; probabilities are what all classifiers share |
 | hooks `_fit`, `_save`, ... and one class per library in #206 | one `EstimatorClassifier` that holds an estimator | the wrappers differ only in the library class and the save format |

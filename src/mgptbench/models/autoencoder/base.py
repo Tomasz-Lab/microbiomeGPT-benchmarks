@@ -5,13 +5,15 @@ from dataclasses import dataclass
 
 from torch import Tensor
 
-from mgptbench.models.base import MicrobiomeModel, RepresentationOutput
+from mgptbench.models.base import MicrobiomeModel
 
 
 @dataclass
-class AutoEncoderOutput(RepresentationOutput):
-    """[purbancz] reconstructions: modality -> (batch_size, num_features)"""
+class AutoEncoderOutput:
+    """latent: (batch_size, latent_size), the deterministic sample representation used downstream
+    reconstructions: modality -> (batch_size, num_features)"""
 
+    latent: Tensor
     reconstructions: dict[str, Tensor]
 
 
