@@ -253,7 +253,7 @@ uv run python src/mgptbench/main.py \
 
 | Override | Config default | Description |
 |---|---|---|
-| `model` | `random_forest` | Classifier; its settings are the arguments of the wrapped library's model |
+| `model` | `random_forest` | Classifier (`random_forest`, `xgboost`); its settings are the arguments of the wrapped library's model |
 | `task.target` | `disease` | Metadata column to predict |
 | `task.classes` | `[healthy, RA]` | Classes to keep; `null` keeps all |
 | `task.seed` | `0` | Random seed of the model |
