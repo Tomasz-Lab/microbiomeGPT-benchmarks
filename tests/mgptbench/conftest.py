@@ -149,11 +149,10 @@ def cfg_infer(cfg_infer_global, tmp_path) -> DictConfig:
 
 @pytest.fixture(
     params=[
-        ["experiment=random_forest_training"],
-        ["experiment=random_forest_training", "model=logistic_regression"],
-        ["experiment=mlp_classifier_training"],
-    ],
-    ids=["random forest", "logistic regression", "network"],
+        "random_forest_training",
+        "logistic_regression_training",
+        "mlp_classifier_training",
+    ]
 )
 def cfg_classifier(request, tiny_dataset, tmp_path) -> DictConfig:
     """The real classifier configs on tiny data: 8 healthy, 8 RA, 2 CRC, 2 unlabelled."""
@@ -161,7 +160,7 @@ def cfg_classifier(request, tiny_dataset, tmp_path) -> DictConfig:
         cfg = compose(
             config_name=CONFIG_NAME,
             return_hydra_config=True,
-            overrides=request.param,
+            overrides=[f"experiment={request.param}"],
         )
     metadata = pd.read_csv(tiny_dataset.dir / f"metadata_{tiny_dataset.name}.csv")
     metadata["disease"] = ["healthy", "RA"] * 8 + ["CRC"] * 2 + [None] * 2

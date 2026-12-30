@@ -74,10 +74,10 @@ MicrobiomeSystem                builds the model, tracks the best val_loss
 └── AutoEncoderSystem
 ```
 
-To see that only the model and the system change, compare:
+All classifier experiments inherit `conf/experiment/default_classifier_training.yaml` (data, target, split, trainer) and set only the model, the system and the number of epochs:
 
 - `experiment=random_forest_training`
-- `experiment=random_forest_training model=logistic_regression run.model_name=logistic_regression`
+- `experiment=logistic_regression_training`
 - `experiment=mlp_classifier_training`
 
 Regression would be a `Regressor` next to `Classifier`, with its own system and metrics.

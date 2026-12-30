@@ -1,0 +1,16 @@
+# @package _global_
+
+defaults:
+  - default_classifier_training
+  - override /model: logistic_regression
+  - override /system: fitted_classifier
+  - _self_
+
+experiment:
+  name: logistic_regression_training
+
+trainer:
+  max_epochs: 1 # one fit on the whole training set
+
+run:
+  model_name: logistic_regression
