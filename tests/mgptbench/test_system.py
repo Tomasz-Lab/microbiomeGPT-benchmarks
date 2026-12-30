@@ -8,7 +8,7 @@ def test_rejects_a_model_that_is_not_an_autoencoder():
     model_schema = {"_target_": "torch.nn.Identity", "layout": {}}
 
     # When / Then
-    with pytest.raises(TypeError, match="AutoEncoderModel"):
+    with pytest.raises(TypeError, match="AutoEncoder subclasses"):
         AutoEncoderSystem(model_schema=model_schema)
 
 

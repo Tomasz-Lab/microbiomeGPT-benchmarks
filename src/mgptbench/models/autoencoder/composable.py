@@ -2,15 +2,15 @@
 
 from collections.abc import Callable
 
-from torch import Tensor
+from torch import Tensor, nn
 
 from data.modalities.kinds import CompositionalTable
-from mgptbench.models.autoencoder.base import AutoEncoderModel
+from mgptbench.models.autoencoder.base import AutoEncoder, AutoEncoderOutput
 from mgptbench.models.components import Decoder, Encoder, Head, Latent, Tokenizer
 from mgptbench.models.contract import ModelContract
 
 
-class ComposableAutoEncoder(AutoEncoderModel):
+class ComposableAutoEncoder(AutoEncoder, nn.Module):
     """[purbancz] Architecture: Tokenizer -> Encoder -> Latent -> Decoder -> Head"""
 
     # One value per feature, any number of tables
@@ -34,13 +34,17 @@ class ComposableAutoEncoder(AutoEncoderModel):
         self.decoder = decoder
         self.head = head
 
+    def forward(self, inputs: dict[str, Tensor]) -> AutoEncoderOutput:
+        latent = self.encode(inputs)
+        return AutoEncoderOutput(latent=latent, reconstructions=self.decode(latent))
+
     def encode(self, inputs: dict[str, Tensor]) -> Tensor:
-        if set(inputs) != set(self.modalities):
+        if set(inputs) != set(self.layout):
             raise ValueError(
-                f"Expected inputs for modalities {sorted(self.modalities)}, got {sorted(inputs)}."
+                f"Expected inputs for modalities {sorted(self.layout)}, got {sorted(inputs)}."
             )
         # Components work on (batch_size, num_features, 1): one value per feature token
-        ordered_inputs = {modality: inputs[modality].unsqueeze(-1) for modality in self.modalities}
+        ordered_inputs = {modality: inputs[modality].unsqueeze(-1) for modality in self.layout}
 
         latent: Tensor = self.latent.to_latent(self.encoder(self.tokenizer(ordered_inputs)))
         return latent
@@ -49,7 +53,7 @@ class ComposableAutoEncoder(AutoEncoderModel):
         decoded_latent = self.latent.from_latent(latent).unsqueeze(1)
         queries = {
             modality: decoded_latent + self.tokenizer.feature_embeddings(modality)
-            for modality in self.modalities
+            for modality in self.layout
         }
         return {
             modality: self.head(hidden_states).squeeze(-1)

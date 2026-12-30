@@ -1,4 +1,4 @@
-from mgptbench.models.autoencoder.base import AutoEncoder, AutoEncoderModel, AutoEncoderOutput
+from mgptbench.models.autoencoder.base import AutoEncoder, AutoEncoderOutput
 from mgptbench.models.autoencoder.composable import ComposableAutoEncoder
 from mgptbench.models.autoencoder.gut_former import (
     GutFormer,
@@ -11,7 +11,6 @@ from mgptbench.models.autoencoder.gut_former import (
 
 __all__ = [
     "AutoEncoder",
-    "AutoEncoderModel",
     "AutoEncoderOutput",
     "ComposableAutoEncoder",
     "GutFormer",

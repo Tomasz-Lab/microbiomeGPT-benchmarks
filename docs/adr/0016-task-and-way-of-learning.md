@@ -13,7 +13,7 @@ ADR 0006 defines a model as a network that returns a latent. A random forest is 
 
 - **`MicrobiomeModel` holds only what every model has:** `contract`, `layout` and the `modalities` derived from it. It is not an `nn.Module` and has no `forward`.
 
-- **The task is an interface of the model.** A `Classifier` returns the probability of every class with `predict_proba`. How it is trained or saved is not part of the definition. An `AutoEncoder` has `encode` and `decode`. Neither has to be a network.
+- **The task is an interface of the model.** A `Classifier` returns the probability of every class with `predict_proba`. How it is trained or saved is not part of the definition. An `AutoEncoder` encodes a sample to a latent and reconstructs it (`encode`, `decode`). The definitions do not mention `nn.Module`; an implementation adds it.
 
 - **The way of learning is a Lightning system.** `ClassifierSystem` holds what all classifiers share: metrics, validation and prediction. `FittedClassifierSystem` collects the training batches and calls `fit` once. `GradientClassifierSystem` trains a network with a loss and an optimizer.
 
@@ -54,8 +54,7 @@ ADR 0006 defines a model as a network that returns a latent. A random forest is 
 | PhyloGCNE | `NeuralClassifier` | `GradientClassifierSystem` | placeholder, the network is in #214 |
 | XGBoost, CatBoost, TabPFN, TabICL | `EstimatorClassifier` | `FittedClassifierSystem` | not tried |
 | pretrained encoder with a classification head | `NeuralClassifier` | `GradientClassifierSystem` | not tried |
-| GutFormer | `AutoEncoderModel` | `AutoEncoderSystem` | works |
-| PCA, NMF | `AutoEncoder` | a fitted system, to be written | interface only |
+| GutFormer | `AutoEncoder` | `AutoEncoderSystem` | works |
 
 ```
 MicrobiomeModel                 contract, layout, modalities
@@ -65,7 +64,8 @@ MicrobiomeModel                 contract, layout, modalities
 │       ├── MLPClassifier
 │       └── PhyloGCNE
 └── AutoEncoder                 encode, decode
-    └── AutoEncoderModel        + nn.Module, forward -> latent, reconstructions
+    └── ComposableAutoEncoder   + nn.Module; tokenizer, encoder, latent, decoder, head
+        └── GutFormer
 
 MicrobiomeSystem                builds the model, tracks the best val_loss
 ├── ClassifierSystem            metrics, validation, prediction

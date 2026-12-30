@@ -12,7 +12,7 @@ from torchmetrics.classification import (
     MulticlassF1Score,
 )
 
-from mgptbench.models.autoencoder import AutoEncoderModel, AutoEncoderOutput
+from mgptbench.models.autoencoder import AutoEncoder, AutoEncoderOutput
 from mgptbench.models.base import MicrobiomeModel
 from mgptbench.models.classifier import Classifier, EstimatorClassifier, NeuralClassifier
 from mgptbench.utils.hydra_utils import instantiate
@@ -132,7 +132,7 @@ class MicrobiomeSystem(L.LightningModule):
 class AutoEncoderSystem(MicrobiomeSystem):
     """Training, validation and prediction steps for an autoencoder over any set of modalities."""
 
-    model_class = AutoEncoderModel
+    model_class = AutoEncoder
 
     def __init__(
         self,
@@ -146,8 +146,8 @@ class AutoEncoderSystem(MicrobiomeSystem):
         self.val_metrics = _reconstruction_metrics(self.model.modalities)
 
     def forward(self, inputs: dict[str, Tensor]) -> AutoEncoderOutput:
-        output: AutoEncoderOutput = self.model(inputs)
-        return output
+        latent = self.model.encode(inputs)
+        return AutoEncoderOutput(latent=latent, reconstructions=self.model.decode(latent))
 
     def _shared_step(self, batch, stage: str):
         if self.loss_fn is None:
