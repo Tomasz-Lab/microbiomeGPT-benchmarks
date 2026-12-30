@@ -2,6 +2,7 @@
 
 Status: Accepted
 Date: 2026-11-09
+Amended: 2026-12-28 by ADR 0015 (classifiers are a separate family)
 
 ## Context
 `BacteriaModel` is one monolithic class: tokenization, encoder, latent bottleneck, decoder and
@@ -16,11 +17,12 @@ we shape the interfaces around these models and extend them as our research requ
 
 We define two levels of interface:
 
-1. Model level defines the interface any model must implement to plug into our pipeline.
+1. Model level defines the interface any representation model must implement to plug into our
+   pipeline (classifiers, which have no latent, follow ADR 0015 instead).
    It is a single small contract (`mgptbench.models.base`):
    `MicrobiomeModel.forward(inputs: dict[str, Tensor]) -> RepresentationOutput`.
    It matters most for benchmarks because any model that satisfies it, ours or an external
-   baseline, returns a representation of each microbiome sample (`latent`), so it can be
+   one, returns a representation of each microbiome sample (`latent`), so it can be
    evaluated and compared with the same code. Training also relies on the output of the model's
    learning method (see below): the Lightning system, loss, metrics and prediction writer of
    that method, e.g. `AutoEncoderSystem`.
@@ -31,8 +33,8 @@ We define two levels of interface:
     - Each learning method extends `RepresentationOutput` with what its loss needs, and has a
       system that consumes it. Autoencoders return `AutoEncoderOutput`, which adds `reconstructions`
       (keyed by modality); `AutoEncoderSystem` trains `AutoEncoderModel` subclasses
-      (`mgptbench.models.autoencoder.base`). Classification is a downstream evaluation of
-      the latent, not a model here.
+      (`mgptbench.models.autoencoder.base`). For these models classification is a downstream
+      evaluation of the latent. Models that classify samples directly from the profile are described in ADR 0015.
 
 2. Component level, for ablations and architectural tests within one learning method.
    E.g. `ComposableAutoEncoder` (`mgptbench.models.autoencoder`) has the architecture

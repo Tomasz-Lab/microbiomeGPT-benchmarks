@@ -1,0 +1,15 @@
+# @package _global_
+
+defaults:
+  - /task: run_classification
+  - /model: random_forest
+  - /modataset: gut_metaphlan_humann
+  - /datamodule: multiomics
+  - _self_
+
+experiment:
+  name: classification
+
+datamodule:
+  splitter:
+    stratify_by: ${task.target}
