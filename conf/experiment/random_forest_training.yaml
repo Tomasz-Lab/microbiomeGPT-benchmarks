@@ -1,0 +1,37 @@
+# @package _global_
+# Same task, data and trainer as autoencoder_training; the model, the system and the target differ.
+
+defaults:
+  - /task: run_model_training
+  - /model: random_forest
+  - /system: fitted_classifier
+  - /modataset: gut_metaphlan_humann
+  - /datamodule: multiomics
+  - /trainer: default
+  - _self_
+
+experiment:
+  name: random_forest_training
+
+datamodule:
+  target: disease
+  classes: [healthy, RA]
+  splitter:
+    stratify_by: ${datamodule.target}
+
+# One fit on the whole training set
+trainer:
+  max_epochs: 1
+  accelerator: cpu
+  devices: 1
+
+# D: 0003 the one place that describes the run; loggers only read from it
+run:
+  name: "${run.model_name}__${modataset.name}__${now:%Y-%m-%d}_${now:%H-%M-%S}"
+  model_name: random_forest
+  model_version: v1-0-0
+  dataset_name: ${modataset.name}
+  purpose: debug # debug / test-run / baseline / production
+  job_type: train
+  group: null
+  notes: null

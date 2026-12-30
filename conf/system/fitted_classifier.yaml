@@ -1,0 +1,5 @@
+# Lightning system for models trained with one fit; no loss or optimizer to set
+_target_: mgptbench.system.FittedClassifierSystem
+_partial_: true
+_convert_: all # D: 0001
+_recursive_: false # D: 0001

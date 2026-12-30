@@ -28,7 +28,6 @@ class ComposableAutoEncoder(AutoEncoderModel):
         # [purbancz] tokenizer is a factory, because its size depends on the data layout.
         super().__init__()
         self.layout = layout
-        self.modalities = tuple(layout)
         self.tokenizer = tokenizer(layout)
         self.encoder = encoder
         self.latent = latent

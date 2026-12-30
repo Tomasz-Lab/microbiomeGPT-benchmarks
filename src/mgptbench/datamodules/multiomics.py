@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Sequence
 from functools import cached_property
 
@@ -7,8 +8,10 @@ from torch.utils.data import DataLoader
 
 from data.modalities.registry import ModalityName
 from data.modataset.base import MultiOmicsDataset
-from data.splits import Split, Splitter
+from data.splits import SampleId, Split, Splitter
 from mgptbench.datamodules.tensor_dataset import ModalityTensorDataset
+
+log = logging.getLogger(__name__)
 
 
 class MultiOmicsDataModule(L.LightningDataModule):
@@ -16,8 +19,12 @@ class MultiOmicsDataModule(L.LightningDataModule):
 
     Args:
         dataset: The loaded dataset.
-        modalities: Names of the dataset modalities passed to the model; batches are keyed by them.
+        modalities: Names of the dataset modalities passed to the model; `batch["inputs"]` is keyed
+            by them.
         splitter: Assigns samples to train/val/test, from `dataset.metadata`.
+        target: Metadata column with the classes to predict; None for a model without labels.
+        classes: Classes to keep, required with `target`; classes[i] becomes label i in
+            `batch["labels"]`. Samples of other classes or without a label are removed.
     """
 
     def __init__(
@@ -26,11 +33,28 @@ class MultiOmicsDataModule(L.LightningDataModule):
         modalities: Sequence[ModalityName],
         splitter: Splitter,
         batch_size: int = 16,
+        target: str | None = None,
+        classes: Sequence[str] | None = None,
     ):
         super().__init__()
         self.dataset = dataset.select_modalities(modalities)
         self.splitter = splitter
         self.batch_size = batch_size
+        self.labels: pd.Series | None = None
+        if target is not None:
+            if not classes:
+                raise ValueError(f"Target '{target}' needs the list of classes to predict.")
+            self.labels = self._encode_labels(target, classes)
+            self.dataset = self.dataset.select_samples(self.labels.index)
+
+    def _encode_labels(self, target: str, classes: Sequence[str]) -> pd.Series:
+        values = self.dataset.metadata.loc[list(self.dataset.sample_ids), target]
+        absent = set(classes) - set(values)
+        if absent:
+            raise ValueError(f"No samples with '{target}' equal to {sorted(absent)}.")
+        kept = values[values.isin(list(classes))]
+        log.info("Target '%s': kept %d of %d samples", target, len(kept), len(values))
+        return kept.map({name: label for label, name in enumerate(classes)}).astype(int)
 
     @cached_property
     def split(self) -> Split:
@@ -39,18 +63,17 @@ class MultiOmicsDataModule(L.LightningDataModule):
 
     def setup(self, stage: str | None = None):
         if stage in ("fit", "validate", None):
-            self.train_dataset = ModalityTensorDataset(
-                self.dataset.select_samples(self.split.train)
-            )
-            self.val_dataset = ModalityTensorDataset(self.dataset.select_samples(self.split.val))
+            self.train_dataset = self._tensors(self.split.train)
+            self.val_dataset = self._tensors(self.split.val)
             if self.split.test:
                 # Currently we are doing nothing with the test set, but we want to keep it around for future ~Fasamik39
-                self.test_dataset = ModalityTensorDataset(
-                    self.dataset.select_samples(self.split.test)
-                )
+                self.test_dataset = self._tensors(self.split.test)
 
         if stage in ("predict", None):
             self.predict_dataset = ModalityTensorDataset(self.dataset)
+
+    def _tensors(self, ids: Sequence[SampleId]) -> ModalityTensorDataset:
+        return ModalityTensorDataset(self.dataset.select_samples(ids), self.labels)
 
     @property
     def predict_index(self) -> pd.Index:

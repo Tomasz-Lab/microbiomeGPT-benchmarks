@@ -14,3 +14,7 @@ splitter:
   test_size: 0.0
   seed: 0
   stratify_by: null
+
+# Metadata column to predict and its classes; null for a model without labels
+target: null
+classes: null
