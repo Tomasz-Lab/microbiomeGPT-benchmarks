@@ -1,4 +1,4 @@
-"""What every model in the repository has in common - ADR 0016."""
+"""What every model in the repository has in common."""
 
 from abc import ABC
 from typing import ClassVar

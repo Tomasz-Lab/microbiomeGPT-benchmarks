@@ -52,7 +52,7 @@ def load_from_checkpoint(
     `_target_` is read from the config.
     """
     system_class: Any = hydra.utils.get_class(config["_target_"])
-    # D: 0016 only systems that store a pickled estimator are loaded without weights_only
+    # Only systems that store a pickled estimator are loaded without weights_only
     weights_only = False if system_class.pickled_state else None
     return system_class.load_from_checkpoint(
         checkpoint_path, map_location=map_location, weights_only=weights_only

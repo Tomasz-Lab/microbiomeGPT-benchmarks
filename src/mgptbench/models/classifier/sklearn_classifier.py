@@ -1,4 +1,4 @@
-"""Classifiers from other libraries, used through one wrapper - ADR 0016."""
+"""Classifiers that follow the scikit-learn convention, used through one wrapper."""
 
 from collections.abc import Sequence
 from typing import Any, Protocol
@@ -12,8 +12,8 @@ from mgptbench.models.classifier.base import Classifier
 from mgptbench.models.contract import ModelContract
 
 
-class Estimator(Protocol):
-    """The scikit-learn convention, also followed by e.g. XGBoost, CatBoost, TabPFN and TabICL."""
+class SklearnCompatible(Protocol):
+    """What we need from the wrapped object; e.g. XGBoost, CatBoost, TabPFN and TabICL also have it."""
 
     classes_: np.ndarray
 
@@ -22,20 +22,24 @@ class Estimator(Protocol):
     def predict_proba(self, X: np.ndarray) -> np.ndarray: ...
 
 
-class EstimatorClassifier(Classifier):
-    """Any estimator on the modalities joined into one table.
+class SklearnClassifier(Classifier):
+    """Any scikit-learn compatible classifier on the modalities joined into one table.
 
     A new model is a new config, not a new class.
     """
 
+    # Holds for every estimator: `_join` puts tables side by side into one matrix
     contract = ModelContract(accepts=(CompositionalTable,))
 
-    def __init__(self, layout: dict[str, dict], estimator: Estimator, classes: Sequence[str]):
+    def __init__(
+        self, layout: dict[str, dict], estimator: SklearnCompatible, classes: Sequence[str]
+    ):
         self.layout = layout
         self.estimator = estimator
         self.classes = tuple(classes)
 
     def fit(self, inputs: dict[str, Tensor], labels: Tensor) -> None:
+        """Called by `FittedClassifierSystem`, as `forward` is by `GradientClassifierSystem`."""
         self.estimator.fit(self._join(inputs), labels.cpu().numpy())
         # Columns of predict_proba follow classes_, so a class absent from training would shift them
         fitted = [self.classes[label] for label in self.estimator.classes_]

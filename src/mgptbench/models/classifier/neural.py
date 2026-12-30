@@ -1,8 +1,7 @@
-"""Classifiers trained with gradients - ADR 0016."""
+"""Classifiers trained with gradients."""
 
 from abc import abstractmethod
 from collections.abc import Sequence
-from dataclasses import dataclass
 
 import torch
 from torch import Tensor, nn
@@ -12,25 +11,19 @@ from mgptbench.models.classifier.base import Classifier
 from mgptbench.models.contract import ModelContract
 
 
-@dataclass
-class ClassifierOutput:
-    """logits: (batch_size, num_classes), before the softmax.
-    latent: (batch_size, latent_size), only from networks that have one."""
-
-    logits: Tensor
-    latent: Tensor | None = None
-
-
 class NeuralClassifier(Classifier, nn.Module):
     """The same classifier as any other; `forward` is added, because the loss needs logits."""
 
     @abstractmethod
-    def forward(self, inputs: dict[str, Tensor]) -> ClassifierOutput:
-        """inputs: modality -> (batch_size, num_features)."""
+    def forward(self, inputs: dict[str, Tensor]) -> Tensor:
+        """inputs: modality -> (batch_size, num_features).
+
+        Returns logits (batch_size, num_classes), before the softmax.
+        """
 
     def predict_proba(self, inputs: dict[str, Tensor]) -> Tensor:
-        output: ClassifierOutput = self(inputs)
-        return output.logits.softmax(dim=-1)
+        logits: Tensor = self(inputs)
+        return logits.softmax(dim=-1)
 
 
 class MLPClassifier(NeuralClassifier):
@@ -48,6 +41,7 @@ class MLPClassifier(NeuralClassifier):
         )
         self.head = nn.Linear(hidden_dim, len(self.classes))
 
-    def forward(self, inputs: dict[str, Tensor]) -> ClassifierOutput:
-        latent = self.hidden(torch.cat([inputs[m] for m in self.layout], dim=1))
-        return ClassifierOutput(logits=self.head(latent), latent=latent)
+    def forward(self, inputs: dict[str, Tensor]) -> Tensor:
+        hidden = self.hidden(torch.cat([inputs[m] for m in self.layout], dim=1))
+        logits: Tensor = self.head(hidden)
+        return logits

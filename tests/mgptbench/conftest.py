@@ -145,38 +145,3 @@ def cfg_infer(cfg_infer_global, tmp_path) -> DictConfig:
     yield cfg
 
     GlobalHydra.instance().clear()
-
-
-@pytest.fixture(
-    params=[
-        "random_forest_training",
-        "logistic_regression_training",
-        "mlp_classifier_training",
-    ]
-)
-def cfg_classifier(request, tiny_dataset, tmp_path) -> DictConfig:
-    """The real classifier configs on tiny data: 8 healthy, 8 RA, 2 CRC, 2 unlabelled."""
-    with initialize_config_dir(config_dir=CONFIG_PATH, version_base=VERSION_BASE):
-        cfg = compose(
-            config_name=CONFIG_NAME,
-            return_hydra_config=True,
-            overrides=[f"experiment={request.param}"],
-        )
-    metadata = pd.read_csv(tiny_dataset.dir / f"metadata_{tiny_dataset.name}.csv")
-    metadata["disease"] = ["healthy", "RA"] * 8 + ["CRC"] * 2 + [None] * 2
-    metadata.to_csv(tmp_path / "metadata.csv", index=False)
-
-    with open_dict(cfg):
-        cfg.hydra.runtime.output_dir = str(tmp_path)
-        cfg.task.verbose = False
-        point_modataset_at(cfg, tiny_dataset)
-        cfg.modataset.metadata.path = str(tmp_path / "metadata.csv")
-        cfg.datamodule.batch_size = 5
-        cfg.datamodule.splitter.val_size = 0.25
-        cfg.trainer.enable_progress_bar = False
-        cfg.trainer.logger = False
-    HydraConfig().set_config(cfg)
-
-    yield cfg
-
-    GlobalHydra.instance().clear()

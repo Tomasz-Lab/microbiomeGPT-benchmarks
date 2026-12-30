@@ -14,7 +14,12 @@ from torchmetrics.classification import (
 
 from mgptbench.models.autoencoder import AutoEncoder, AutoEncoderOutput
 from mgptbench.models.base import MicrobiomeModel
-from mgptbench.models.classifier import Classifier, EstimatorClassifier, NeuralClassifier
+from mgptbench.models.classifier import (
+    Classifier,
+    ClassifierOutput,
+    NeuralClassifier,
+    SklearnClassifier,
+)
 from mgptbench.utils.hydra_utils import instantiate
 
 log = logging.getLogger(__name__)
@@ -50,6 +55,9 @@ class MicrobiomeSystem(L.LightningModule):
     """What training any model shares: building it, its optimizer and tracking the best val_loss.
 
     A subclass names the models it trains, defines the metrics and the steps.
+
+    The Trainer calls only the steps of the system, never a method of the model or `forward`. Each
+    system calls what its models have, e.g. a loss on `forward` or one `fit`.
 
     The constructor arguments are stored in the checkpoint, so `load_from_checkpoint` rebuilds
     the network (including its data layout, ADR 0014) without the original data or Hydra config.
@@ -172,7 +180,7 @@ class AutoEncoderSystem(MicrobiomeSystem):
 class ClassifierSystem(MicrobiomeSystem):
     """What every classifier shares however it learns: metrics, validation and prediction.
 
-    Needs a datamodule with a target. A subclass adds the way of learning - ADR 0016.
+    Needs a datamodule with a target. A subclass adds the way of learning.
     """
 
     model_class = Classifier
@@ -186,9 +194,12 @@ class ClassifierSystem(MicrobiomeSystem):
         super().__init__(model_schema, loss, optimizer)
         self.val_metrics = _classification_metrics(len(self.model.classes))
 
+    def forward(self, inputs: dict[str, Tensor]) -> ClassifierOutput:
+        return ClassifierOutput(probabilities=self.model.predict_proba(inputs))
+
     def _shared_step(self, batch, stage: str):
         labels = batch["labels"]
-        probabilities = self.model.predict_proba(batch["inputs"])
+        probabilities = self(batch["inputs"]).probabilities
         # Log loss; clamped, because a forest can give a class exactly zero
         loss = nn.functional.nll_loss(probabilities.clamp_min(1e-7).log(), labels)
 
@@ -199,7 +210,7 @@ class ClassifierSystem(MicrobiomeSystem):
         return loss
 
     def predict_step(self, batch, batch_idx):
-        return {"probabilities": self.model.predict_proba(batch["inputs"])}
+        return {"probabilities": self(batch["inputs"]).probabilities}
 
 
 class GradientClassifierSystem(ClassifierSystem):
@@ -210,7 +221,7 @@ class GradientClassifierSystem(ClassifierSystem):
     def training_step(self, batch, batch_idx):
         if self.loss_fn is None:
             raise ValueError("A loss function is required for training.")
-        loss = self.loss_fn(self.model(batch["inputs"]).logits, batch["labels"])
+        loss = self.loss_fn(self.model(batch["inputs"]), batch["labels"])
         self.log("train_loss", loss, on_step=False, on_epoch=True, batch_size=len(batch["labels"]))
         return loss
 
@@ -222,7 +233,7 @@ class FittedClassifierSystem(ClassifierSystem):
     checkpoints and loggers work as for a network.
     """
 
-    model_class = EstimatorClassifier
+    model_class = SklearnClassifier
     pickled_state = True
 
     def on_train_start(self):

@@ -1,4 +1,4 @@
-"""What an autoencoder is, whatever it is built from - ADR 0016."""
+"""What an autoencoder is, whatever it is built from."""
 
 from abc import abstractmethod
 from dataclasses import dataclass

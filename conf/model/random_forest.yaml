@@ -1,5 +1,5 @@
 # Any scikit-learn style classifier works here: only the estimator changes.
-_target_: mgptbench.models.classifier.EstimatorClassifier
+_target_: mgptbench.models.classifier.SklearnClassifier
 classes: ${datamodule.classes}
 
 estimator:

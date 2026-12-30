@@ -1,10 +1,18 @@
-"""What a classifier is, whatever it is built from - ADR 0016."""
+"""What a classifier is, whatever it is built from."""
 
 from abc import abstractmethod
+from dataclasses import dataclass
 
 from torch import Tensor
 
 from mgptbench.models.base import MicrobiomeModel
+
+
+@dataclass
+class ClassifierOutput:
+    """probabilities: (batch_size, num_classes), also for two classes"""
+
+    probabilities: Tensor
 
 
 class Classifier(MicrobiomeModel):
