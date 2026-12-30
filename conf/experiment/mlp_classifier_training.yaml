@@ -1,0 +1,17 @@
+# @package _global_
+# A network on the same data, target, split and metrics as the random forest.
+
+defaults:
+  - random_forest_training
+  - override /model: mlp_classifier
+  - override /system: gradient_classifier
+  - _self_
+
+experiment:
+  name: mlp_classifier_training
+
+trainer:
+  max_epochs: 30
+
+run:
+  model_name: mlp_classifier

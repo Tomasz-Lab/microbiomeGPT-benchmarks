@@ -13,9 +13,9 @@ ADR 0006 defines a model as a network that returns a latent. A random forest is 
 
 - **`MicrobiomeModel` holds only what every model has:** `contract`, `layout` and the `modalities` derived from it. It is not an `nn.Module` and has no `forward`.
 
-- **The task is an interface of the model.** A `Classifier` returns the probability of every class with `predict_proba`. How it is trained or saved is not part of the definition. A neural classifier implements the same interface.
+- **The task is an interface of the model.** A `Classifier` returns the probability of every class with `predict_proba`. How it is trained or saved is not part of the definition. An `AutoEncoder` has `encode` and `decode`. Neither has to be a network.
 
-- **The way of learning is a Lightning system.** `ClassifierSystem` holds what all classifiers share: metrics, validation and prediction. `FittedClassifierSystem` collects the training batches and calls `fit` once. A system for neural classifiers would be another subclass, with a loss and an optimizer.
+- **The way of learning is a Lightning system.** `ClassifierSystem` holds what all classifiers share: metrics, validation and prediction. `FittedClassifierSystem` collects the training batches and calls `fit` once. `GradientClassifierSystem` trains a network with a loss and an optimizer.
 
 - **Models from libraries use composition.** `EstimatorClassifier` takes any object with `fit` and `predict_proba`. A new model is a new `conf/model/*.yaml`, not a new class.
 
@@ -23,11 +23,11 @@ ADR 0006 defines a model as a network that returns a latent. A random forest is 
 
 - **There is one training path.** `run_training`, the datamodule, callbacks, checkpoints and loggers are the same for every model. An experiment chooses the model and the system.
 
-| | Autoencoder | Random forest |
+| | Neural classifier | Random forest |
 |---|---|---|
-| data, split, checkpoints, loggers | shared | shared |
-| `conf/model` | `gut_former` | `random_forest` |
-| `conf/system` | `autoencoder` | `fitted_classifier` |
+| data, split, metrics, checkpoints, loggers | shared | shared |
+| `conf/model` | `mlp_classifier` | `random_forest` |
+| `conf/system` | `gradient_classifier` | `fitted_classifier` |
 | training step | loss and optimizer step | collects batches, one `fit` on the last |
 | epochs | many | one |
 
@@ -44,53 +44,43 @@ ADR 0006 defines a model as a network that returns a latent. A random forest is 
 
 `predict_proba` rather than `forward`, because `forward` is a PyTorch convention. Probabilities rather than logits or a class, because a forest has no logits, and AUROC and AUPRC cannot be computed from a class alone.
 
-## How other models would fit
+## How each kind of model fits
 
-Only the random forest is implemented on this branch. The rest are sketches.
+| Model | Interface | System | On this branch |
+|---|---|---|---|
+| random forest | `EstimatorClassifier` | `FittedClassifierSystem` | works |
+| logistic regression | `EstimatorClassifier`, only a new `conf/model` | `FittedClassifierSystem` | works |
+| small network (`MLPClassifier`) | `NeuralClassifier` | `GradientClassifierSystem` | works |
+| PhyloGCNE | `NeuralClassifier` | `GradientClassifierSystem` | placeholder, the network is in #214 |
+| XGBoost, CatBoost, TabPFN, TabICL | `EstimatorClassifier` | `FittedClassifierSystem` | not tried |
+| pretrained encoder with a classification head | `NeuralClassifier` | `GradientClassifierSystem` | not tried |
+| GutFormer | `AutoEncoderModel` | `AutoEncoderSystem` | works |
+| PCA, NMF | `AutoEncoder` | a fitted system, to be written | interface only |
 
-**Another model from a library** is a config. For example a linear model, with scaling fitted on the training set only:
+```
+MicrobiomeModel                 contract, layout, modalities
+├── Classifier                  classes, predict_proba
+│   ├── EstimatorClassifier     + fit; holds any estimator
+│   └── NeuralClassifier        + nn.Module, forward -> logits
+│       ├── MLPClassifier
+│       └── PhyloGCNE
+└── AutoEncoder                 encode, decode
+    └── AutoEncoderModel        + nn.Module, forward -> latent, reconstructions
 
-```yaml
-_target_: mgptbench.models.classifier.EstimatorClassifier
-classes: ${datamodule.classes}
-estimator:
-  _target_: sklearn.pipeline.make_pipeline
-  _args_:
-    - _target_: sklearn.preprocessing.StandardScaler
-    - _target_: sklearn.linear_model.LogisticRegression
+MicrobiomeSystem                builds the model, tracks the best val_loss
+├── ClassifierSystem            metrics, validation, prediction
+│   ├── FittedClassifierSystem      one fit on the whole training set
+│   └── GradientClassifierSystem    loss and optimizer
+└── AutoEncoderSystem
 ```
 
-**A neural classifier** (e.g. PhyloGCNE from #214) is the same `Classifier`, with `forward` added for its loss, and a system that trains with gradients:
+To see that only the model and the system change, compare:
 
-```python
-class NeuralClassifier(Classifier, nn.Module):
-    @abstractmethod
-    def forward(self, inputs) -> ClassifierOutput: ...  # logits, for the loss
+- `experiment=random_forest_training`
+- `experiment=random_forest_training model=logistic_regression run.model_name=logistic_regression`
+- `experiment=mlp_classifier_training`
 
-    def predict_proba(self, inputs) -> Tensor: ...  # forward, then softmax
-
-
-class GradientClassifierSystem(ClassifierSystem):
-    model_class = NeuralClassifier
-
-    def training_step(self, batch, batch_idx): ...  # loss on the logits
-    def configure_optimizers(self): ...
-```
-
-A pretrained encoder with a classification head fits here too, so it can be compared with the random forest by the same code.
-
-**An autoencoder that is not a network** (e.g. PCA or NMF): what defines an autoencoder is encoding and decoding, not `nn.Module`:
-
-```python
-class AutoEncoder(MicrobiomeModel):
-    @abstractmethod
-    def encode(self, inputs) -> Tensor: ...
-
-    @abstractmethod
-    def decode(self, latent) -> dict[str, Tensor]: ...
-```
-
-**Regression** would be a `Regressor` next to `Classifier`, with its own system and metrics.
+Regression would be a `Regressor` next to `Classifier`, with its own system and metrics.
 
 ## Consequences
 
@@ -103,4 +93,4 @@ class AutoEncoder(MicrobiomeModel):
 - XGBoost, CatBoost, TabPFN and TabICL are not tried yet. TabPFN is the one to check first, because it has its own save format. Each library also needs its prefix in `ALLOWED_TARGET_PREFIXES`.
 - #206 also evaluates on the test set and writes the predictions of validation and test samples. `run_training` does neither yet, for any model.
 - #206 checks that every part of the split has every class; here only the training set is checked.
-- `AutoEncoderModel` is still a network here. We would loosen it as sketched above when the first autoencoder that is not one arrives.
+- PhyloGCNE in #214 returns one logit for two classes and uses a binary loss. Here every network returns one logit per class, so it would need two logits or its own `predict_proba` and loss handling.

@@ -1,0 +1,11 @@
+# A new model from a config only. Scaling is part of the model, so it is fitted on train only.
+_target_: mgptbench.models.classifier.EstimatorClassifier
+classes: ${datamodule.classes}
+
+estimator:
+  _target_: sklearn.pipeline.make_pipeline
+  _args_:
+    - _target_: sklearn.preprocessing.StandardScaler
+    - _target_: sklearn.linear_model.LogisticRegression
+      max_iter: 2000
+      random_state: ${task.seed}

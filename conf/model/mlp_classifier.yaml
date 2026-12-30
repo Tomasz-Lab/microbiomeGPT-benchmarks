@@ -1,0 +1,4 @@
+# The smallest neural classifier; PhyloGCNE would be configured the same way
+_target_: mgptbench.models.classifier.MLPClassifier
+classes: ${datamodule.classes}
+hidden_dim: 64

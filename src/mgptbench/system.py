@@ -14,7 +14,7 @@ from torchmetrics.classification import (
 
 from mgptbench.models.autoencoder import AutoEncoderModel, AutoEncoderOutput
 from mgptbench.models.base import MicrobiomeModel
-from mgptbench.models.classifier import Classifier, EstimatorClassifier
+from mgptbench.models.classifier import Classifier, EstimatorClassifier, NeuralClassifier
 from mgptbench.utils.hydra_utils import instantiate
 
 log = logging.getLogger(__name__)
@@ -200,6 +200,19 @@ class ClassifierSystem(MicrobiomeSystem):
 
     def predict_step(self, batch, batch_idx):
         return {"probabilities": self.model.predict_proba(batch["inputs"])}
+
+
+class GradientClassifierSystem(ClassifierSystem):
+    """Trains a network: a loss on the logits and an optimizer step per batch."""
+
+    model_class = NeuralClassifier
+
+    def training_step(self, batch, batch_idx):
+        if self.loss_fn is None:
+            raise ValueError("A loss function is required for training.")
+        loss = self.loss_fn(self.model(batch["inputs"]).logits, batch["labels"])
+        self.log("train_loss", loss, on_step=False, on_epoch=True, batch_size=len(batch["labels"]))
+        return loss
 
 
 class FittedClassifierSystem(ClassifierSystem):

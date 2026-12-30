@@ -15,7 +15,21 @@ class AutoEncoderOutput(RepresentationOutput):
     reconstructions: dict[str, Tensor]
 
 
-class AutoEncoderModel(MicrobiomeModel, nn.Module):
+class AutoEncoder(MicrobiomeModel):
+    """Encodes a sample to a latent and decodes it back; not necessarily a network (PCA, NMF)."""
+
     @abstractmethod
+    def encode(self, inputs: dict[str, Tensor]) -> Tensor:
+        """modality -> (batch_size, num_features) to latent (batch_size, latent_size)."""
+
+    @abstractmethod
+    def decode(self, latent: Tensor) -> dict[str, Tensor]:
+        """latent (batch_size, latent_size) to modality -> (batch_size, num_features)."""
+
+
+class AutoEncoderModel(AutoEncoder, nn.Module):
+    """An autoencoder trained with gradients, by `AutoEncoderSystem`."""
+
     def forward(self, inputs: dict[str, Tensor]) -> AutoEncoderOutput:
-        """[purbancz] inputs: modality -> (batch_size, num_features)."""
+        latent = self.encode(inputs)
+        return AutoEncoderOutput(latent=latent, reconstructions=self.decode(latent))

@@ -5,7 +5,7 @@ from collections.abc import Callable
 from torch import Tensor
 
 from data.modalities.kinds import CompositionalTable
-from mgptbench.models.autoencoder.base import AutoEncoderModel, AutoEncoderOutput
+from mgptbench.models.autoencoder.base import AutoEncoderModel
 from mgptbench.models.components import Decoder, Encoder, Head, Latent, Tokenizer
 from mgptbench.models.contract import ModelContract
 
@@ -34,7 +34,7 @@ class ComposableAutoEncoder(AutoEncoderModel):
         self.decoder = decoder
         self.head = head
 
-    def forward(self, inputs: dict[str, Tensor]) -> AutoEncoderOutput:
+    def encode(self, inputs: dict[str, Tensor]) -> Tensor:
         if set(inputs) != set(self.modalities):
             raise ValueError(
                 f"Expected inputs for modalities {sorted(self.modalities)}, got {sorted(inputs)}."
@@ -42,14 +42,16 @@ class ComposableAutoEncoder(AutoEncoderModel):
         # Components work on (batch_size, num_features, 1): one value per feature token
         ordered_inputs = {modality: inputs[modality].unsqueeze(-1) for modality in self.modalities}
 
-        latent = self.latent.to_latent(self.encoder(self.tokenizer(ordered_inputs)))
+        latent: Tensor = self.latent.to_latent(self.encoder(self.tokenizer(ordered_inputs)))
+        return latent
+
+    def decode(self, latent: Tensor) -> dict[str, Tensor]:
         decoded_latent = self.latent.from_latent(latent).unsqueeze(1)
         queries = {
             modality: decoded_latent + self.tokenizer.feature_embeddings(modality)
             for modality in self.modalities
         }
-        reconstructions = {
+        return {
             modality: self.head(hidden_states).squeeze(-1)
             for modality, hidden_states in self.decoder(queries).items()
         }
-        return AutoEncoderOutput(latent=latent, reconstructions=reconstructions)

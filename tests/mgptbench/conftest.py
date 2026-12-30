@@ -147,14 +147,21 @@ def cfg_infer(cfg_infer_global, tmp_path) -> DictConfig:
     GlobalHydra.instance().clear()
 
 
-@pytest.fixture
-def cfg_random_forest(tiny_dataset, tmp_path) -> DictConfig:
-    """The real random forest config on tiny data: 8 healthy, 8 RA, 2 CRC, 2 unlabelled."""
+@pytest.fixture(
+    params=[
+        ["experiment=random_forest_training"],
+        ["experiment=random_forest_training", "model=logistic_regression"],
+        ["experiment=mlp_classifier_training"],
+    ],
+    ids=["random forest", "logistic regression", "network"],
+)
+def cfg_classifier(request, tiny_dataset, tmp_path) -> DictConfig:
+    """The real classifier configs on tiny data: 8 healthy, 8 RA, 2 CRC, 2 unlabelled."""
     with initialize_config_dir(config_dir=CONFIG_PATH, version_base=VERSION_BASE):
         cfg = compose(
             config_name=CONFIG_NAME,
             return_hydra_config=True,
-            overrides=["experiment=random_forest_training"],
+            overrides=request.param,
         )
     metadata = pd.read_csv(tiny_dataset.dir / f"metadata_{tiny_dataset.name}.csv")
     metadata["disease"] = ["healthy", "RA"] * 8 + ["CRC"] * 2 + [None] * 2
@@ -167,8 +174,6 @@ def cfg_random_forest(tiny_dataset, tmp_path) -> DictConfig:
         cfg.modataset.metadata.path = str(tmp_path / "metadata.csv")
         cfg.datamodule.batch_size = 5
         cfg.datamodule.splitter.val_size = 0.25
-        cfg.model.estimator.n_estimators = 5
-        cfg.model.estimator.n_jobs = 1
         cfg.trainer.enable_progress_bar = False
         cfg.trainer.logger = False
     HydraConfig().set_config(cfg)

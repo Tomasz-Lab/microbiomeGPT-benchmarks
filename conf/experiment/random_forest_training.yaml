@@ -1,5 +1,6 @@
 # @package _global_
 # Same task, data and trainer as autoencoder_training; the model, the system and the target differ.
+# Another estimator: add model=logistic_regression run.model_name=logistic_regression
 
 defaults:
   - /task: run_model_training
